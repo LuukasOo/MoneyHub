@@ -35,6 +35,10 @@ namespace MoneyHub.IA.Application.UseCases
                     new ResumoBuscaOfertas(meta, gravadasAntes, 0, 0, gravadasAntes, true),
                     $"Meta do dia já atendida: {gravadasAntes} de {meta} ofertas gravadas hoje.");
 
+            var tokensDoDia = (await ofertas.ListarNomesGravadasEntreAsync(inicioDia, fimDia, ct))
+                .Select(SimilaridadeNomes.Tokens)
+                .ToList();
+
             var gravadasHoje = gravadasAntes;
             var paginas = 0;
             var fimDoCatalogo = false;
@@ -47,10 +51,20 @@ namespace MoneyHub.IA.Application.UseCases
 
                 paginas++;
 
-                var selecionados = resultado.Data
+                var candidatos = resultado.Data
                     .Where(AtendeRegras)
-                    .DistinctBy(p => p.ItemId)
-                    .ToList();
+                    .DistinctBy(p => p.ItemId);
+
+                var selecionados = new List<ProdutoShopee>();
+                foreach (var produto in candidatos)
+                {
+                    var tokens = SimilaridadeNomes.Tokens(produto.Nome);
+                    if (tokensDoDia.Any(t => SimilaridadeNomes.Jaccard(tokens, t) >= _regras.SimilaridadeNomeMax))
+                        continue;
+
+                    tokensDoDia.Add(tokens);
+                    selecionados.Add(produto);
+                }
 
                 await ofertas.SalvarNovasAsync(selecionados.Select(ParaOfertaAguardando), ct);
 

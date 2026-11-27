@@ -10,6 +10,9 @@ namespace MoneyHub.IA.Domain.Interfaces.Ofertas
         /// <summary>Quantidade de ofertas gravadas (CriadaEm) entre inicio e fim, inclusive, qualquer que seja o status.</summary>
         Task<int> ContarGravadasEntreAsync(DateTimeOffset inicio, DateTimeOffset fim, CancellationToken ct);
 
+        /// <summary>Nomes das ofertas gravadas (CriadaEm) entre inicio e fim, inclusive, qualquer que seja o status.</summary>
+        Task<IReadOnlyList<string>> ListarNomesGravadasEntreAsync(DateTimeOffset inicio, DateTimeOffset fim, CancellationToken ct);
+
         /// <summary>Muda o status para Enviado e grava a data/hora do envio da mensagem.</summary>
         Task MarcarEnviadaAsync(string itemId, DateTimeOffset enviadoEm, CancellationToken ct);
 

@@ -19,6 +19,9 @@ namespace MoneyHub.IA.Domain.Ofertas
         /// <summary>Máximo de páginas consultadas na Shopee em uma execução da busca.</summary>
         public int MaxPaginasPorExecucao { get; set; } = 5;
 
+        /// <summary>Similaridade mínima (0 a 1, Jaccard dos tokens do nome) para considerar a oferta repetida no dia e descartá-la.</summary>
+        public double SimilaridadeNomeMax { get; set; } = 0.6;
+
         public decimal PrecoMin { get; set; } = 15m;
         public decimal PrecoMax { get; set; } = 80m;
 
