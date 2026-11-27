@@ -15,7 +15,7 @@ namespace MoneyHub.IA.Infra.Persistencia.Postgres
             {
                 await using var comando = new NpgsqlCommand("""
                     INSERT INTO ofertas_salvas (item_id, nome, preco, desconto_percentual, url_imagem, link_afiliado, status, criada_em)
-                    VALUES (@item, @nome, @preco, @desconto, @imagem, @link, @status, @criada AT TIME ZONE 'America/Sao_Paulo')
+                    VALUES (@item, @nome, @preco, @desconto, @imagem, @link, @status, (@criada AT TIME ZONE 'America/Sao_Paulo'))
                     ON CONFLICT (item_id) DO NOTHING;
                     """, conexao, transacao);
                 comando.Parameters.AddWithValue("item", oferta.ItemId);
@@ -35,7 +35,7 @@ namespace MoneyHub.IA.Infra.Persistencia.Postgres
 
         public async Task<int> ContarGravadasEntreAsync(DateTimeOffset inicio, DateTimeOffset fim, CancellationToken ct)
         {
-            await using var comando = dataSource.CreateCommand("SELECT COUNT(*) FROM ofertas_salvas WHERE criada_em BETWEEN @inicio AT TIME ZONE 'America/Sao_Paulo' AND @fim AT TIME ZONE 'America/Sao_Paulo';");
+            await using var comando = dataSource.CreateCommand("SELECT COUNT(*) FROM ofertas_salvas WHERE criada_em BETWEEN (@inicio AT TIME ZONE 'America/Sao_Paulo') AND (@fim AT TIME ZONE 'America/Sao_Paulo');");
             comando.Parameters.AddWithValue("inicio", inicio.ToUniversalTime());
             comando.Parameters.AddWithValue("fim", fim.ToUniversalTime());
 
@@ -44,7 +44,7 @@ namespace MoneyHub.IA.Infra.Persistencia.Postgres
 
         public async Task<IReadOnlyList<string>> ListarNomesGravadasEntreAsync(DateTimeOffset inicio, DateTimeOffset fim, CancellationToken ct)
         {
-            await using var comando = dataSource.CreateCommand("SELECT nome FROM ofertas_salvas WHERE nome IS NOT NULL AND criada_em BETWEEN @inicio AT TIME ZONE 'America/Sao_Paulo' AND @fim AT TIME ZONE 'America/Sao_Paulo';");
+            await using var comando = dataSource.CreateCommand("SELECT nome FROM ofertas_salvas WHERE nome IS NOT NULL AND criada_em BETWEEN (@inicio AT TIME ZONE 'America/Sao_Paulo') AND (@fim AT TIME ZONE 'America/Sao_Paulo');");
             comando.Parameters.AddWithValue("inicio", inicio.ToUniversalTime());
             comando.Parameters.AddWithValue("fim", fim.ToUniversalTime());
 
@@ -58,7 +58,7 @@ namespace MoneyHub.IA.Infra.Persistencia.Postgres
 
         public async Task MarcarEnviadaAsync(string itemId, DateTimeOffset enviadoEm, CancellationToken ct)
         {
-            await using var comando = dataSource.CreateCommand("UPDATE ofertas_salvas SET status = @status, enviado_em = @enviado AT TIME ZONE 'America/Sao_Paulo' WHERE item_id = @item;");
+            await using var comando = dataSource.CreateCommand("UPDATE ofertas_salvas SET status = @status, enviado_em = (@enviado AT TIME ZONE 'America/Sao_Paulo') WHERE item_id = @item;");
             comando.Parameters.AddWithValue("status", (short)StatusOferta.Enviado);
             comando.Parameters.AddWithValue("enviado", enviadoEm.ToUniversalTime());
             comando.Parameters.AddWithValue("item", itemId);
@@ -72,7 +72,7 @@ namespace MoneyHub.IA.Infra.Persistencia.Postgres
                 DELETE FROM ofertas_salvas
                 WHERE status = @enviado
                   AND enviado_em IS NOT NULL
-                  AND enviado_em < @corte AT TIME ZONE 'America/Sao_Paulo';
+                  AND enviado_em < (@corte AT TIME ZONE 'America/Sao_Paulo');
                 """);
             comando.Parameters.AddWithValue("enviado", (short)StatusOferta.Enviado);
             comando.Parameters.AddWithValue("corte", corte.ToUniversalTime());
