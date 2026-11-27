@@ -1,0 +1,23 @@
+services:
+  moneyhub-api:
+    build:
+      context: ./src/api/MoneyHub.IA
+    restart: unless-stopped
+    environment:
+      ConnectionStrings__MoneyHub: ${DB_CONNECTION}
+      ShopeeIntegration__AppId: ${SHOPEE_APP_ID}
+      ShopeeIntegration__PassWord: ${SHOPEE_PASSWORD}
+      Uazapi__Token: ${UAZAPI_TOKEN}
+      OpenAI__ApiKey: ${OPENAI_API_KEY}
+    # A API não tem autenticação: só acessível a partir do próprio servidor (ex.: túnel SSH)
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  moneyhub-worker:
+    build:
+      context: ./src/schedulers/MoneyHub.IA.Worker
+    restart: unless-stopped
+    depends_on:
+      - moneyhub-api
+    environment:
+      Automacao__ApiBaseUrl: http://moneyhub-api:8080/

@@ -1,0 +1,31 @@
+namespace MoneyHub.IA.Domain.Ofertas
+{
+    /// <summary>
+    /// Seção "ShopeeIntegration" do appsettings. AppId e PassWord devem vir de user-secrets ou variáveis de ambiente.
+    /// </summary>
+    public sealed class ShopeeOptions
+    {
+        public const string Secao = "ShopeeIntegration";
+
+        public const int LimiteMaximoPorPagina = 50;
+
+        public string Url { get; set; } = "https://open-api.affiliate.shopee.com.br/graphql";
+        public string AppId { get; set; } = string.Empty;
+        public string PassWord { get; set; } = string.Empty;
+
+        /// <summary>Ofertas a gravar por dia:         14 horas de envio (09:00 às 23:00) x 6 mensagens (1 a cada 10 min).</summary>
+                public int MetaOfertasDia { get; set; } = 84;
+
+        /// <summary>Máximo de páginas consultadas na Shopee em uma execução da busca.</summary>
+        public int MaxPaginasPorExecucao { get; set; } = 5;
+
+        public decimal PrecoMin { get; set; } = 15m;
+        public decimal PrecoMax { get; set; } = 80m;
+
+        /// <summary>Fração: 0.15 = 15%.</summary>
+        public decimal ComissaoMin { get; set; } = 0.15m;
+
+        public long VendasMin { get; set; } = 500;
+        public decimal NotaMin { get; set; } = 4.8m;
+    }
+}

@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/schedulers/">
+    <Project Path="../../schedulers/MoneyHub.IA.Worker/MoneyHub.IA.Worker.csproj" />
+  </Folder>
+  <Project Path="MoneyHub.IA.Api/MoneyHub.IA.Api.csproj" />
+  <Project Path="MoneyHub.IA.Application/MoneyHub.IA.Application.csproj" />
+  <Project Path="MoneyHub.IA.Domain/MoneyHub.IA.Domain.csproj" />
+  <Project Path="MoneyHub.IA.Infra/MoneyHub.IA.Infra.csproj" />
+  <Project Path="MoneyHub.IA.IoC/MoneyHub.IA.IoC.csproj" />
+</Solution>

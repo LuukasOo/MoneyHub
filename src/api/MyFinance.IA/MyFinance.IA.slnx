@@ -1,0 +1,8 @@
+<Solution>
+  <Project Path="MyFinance.IA.Api/MyFinance.IA.Api.csproj" Id="d6884759-ad03-4f30-adf6-51824b1b7086" />
+  <Project Path="MyFinance.IA.Application/MyFinance.IA.Application.csproj" Id="da6308e1-49b8-4832-acbf-842e2ea4b498" />
+  <Project Path="MyFinance.IA.Domain.Tests/MyFinance.IA.Domain.Tests.csproj" />
+  <Project Path="MyFinance.IA.Domain/MyFinance.IA.Domain.csproj" Id="9a0d3b5e-dfa0-4c65-9e11-88238ec85878" />
+  <Project Path="MyFinance.IA.Infra/MyFinance.IA.Infra.csproj" Id="53600ab5-caa4-4fe7-90e1-ef6bcdc7c5ca" />
+  <Project Path="MyFinance.IA.IoC/MyFinance.IA.IoC.csproj" Id="d6a97c1b-20e2-4bb0-809d-b3484ba0a55d" />
+</Solution>

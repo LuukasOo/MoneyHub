@@ -1,0 +1,18 @@
+@MyFinance.IA.Api_HostAddress = http://localhost:5108
+
+GET {{MyFinance.IA.Api_HostAddress}}/api/categorias
+Accept: application/json
+
+###
+
+POST {{MyFinance.IA.Api_HostAddress}}/api/categorias
+Content-Type: application/json
+
+{
+  "nome": "Alimentação",
+  "tipo": 2,
+  "cor": "#FF5733",
+  "limiteMensal": 1500
+}
+
+###

@@ -1,0 +1,35 @@
+@MoneyHub.IA.Api_HostAddress = http://localhost:5208
+
+GET {{MoneyHub.IA.Api_HostAddress}}/ofertas?limite=10
+Accept: application/json
+
+###
+POST {{MoneyHub.IA.Api_HostAddress}}/whatsapp/mensagens
+Content-Type: application/json
+
+{
+  "destino": "5511999999999",
+  "texto": "Teste de envio pelo MoneyHub"
+}
+
+###
+
+POST {{MoneyHub.IA.Api_HostAddress}}/whatsapp/ofertas
+Content-Type: application/json
+
+{
+  "destino": "5511999999999",
+  "limite": 3
+}
+
+###
+
+### Frases de impacto (OpenAI, até 4 palavras)
+GET {{MoneyHub.IA.Api_HostAddress}}/frases?quantidade=10
+Accept: application/json
+
+
+### Frases de impacto para um produto (OpenAI, até 4 palavras)
+GET {{MoneyHub.IA.Api_HostAddress}}/frases/produto?nome=Espremedor%20El%C3%A9trico%20Recarreg%C3%A1vel&quantidade=5
+Accept: application/json
+
