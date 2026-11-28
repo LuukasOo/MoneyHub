@@ -26,7 +26,7 @@ namespace MoneyHub.IA.Infra.Servicos.Shopee
             var pagina = await paginacao.ObterUltimaPaginaAsync(ct) + 1;
 
             var query = $$"""
-                { productOfferV2(page: {{pagina}}, limit: {{quantidade}}) { nodes { itemId productName price priceDiscountRate ratingStar sales shopName imageUrl offerLink commission commissionRate productCatIds } pageInfo { hasNextPage } } }
+                { productOfferV2(page: {{pagina}}, limit: {{quantidade}}) { nodes { itemId productName price priceDiscountRate ratingStar sales shopName imageUrl offerLink commission commissionRate productCatIds } } }
                 """;
             var corpo = JsonSerializer.Serialize(new { query });
             var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
@@ -50,9 +50,8 @@ namespace MoneyHub.IA.Infra.Servicos.Shopee
 
             var produtos = nodes.Select(Mapear).OfType<ProdutoShopee>().ToList();
 
-            // Última página (ou vazia): grava 0 para recomeçar o ciclo na próxima execução
-            var temProximaPagina = ofertas["pageInfo"]?["hasNextPage"]?.GetValue<bool>() == true;
-            await paginacao.GravarUltimaPaginaAsync(temProximaPagina && nodes.Count > 0 ? pagina : 0, ct);
+            // Só considera fim do catálogo quando a página vem vazia (hasNextPage não é confiável): grava 0 para recomeçar o ciclo
+            await paginacao.GravarUltimaPaginaAsync(nodes.Count > 0 ? pagina : 0, ct);
 
             return Result.Ok<IReadOnlyList<ProdutoShopee>>(produtos);
         }
