@@ -16,9 +16,6 @@ namespace MoneyHub.IA.Domain.Ofertas
         /// <summary>Ofertas a gravar por dia:         14 horas de envio (09:00 às 23:00) x 6 mensagens (1 a cada 10 min).</summary>
                 public int MetaOfertasDia { get; set; } = 84;
 
-        /// <summary>Máximo de páginas consultadas na Shopee em uma execução da busca.</summary>
-        public int MaxPaginasPorExecucao { get; set; } = 5;
-
         /// <summary>Similaridade mínima (0 a 1, Jaccard dos tokens do nome) para considerar a oferta repetida no dia e descartá-la.</summary>
         public double SimilaridadeNomeMax { get; set; } = 0.6;
 

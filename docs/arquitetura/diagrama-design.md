@@ -254,12 +254,12 @@ erDiagram
 |---|---|---|
 | API `ConnectionStrings` | `MoneyHub` | string do Supabase (`Host=...pooler.supabase.com;Port=6543;SSL Mode=Require;...`) via variável de ambiente |
 | API `ShopeeIntegration` | `Url`, `AppId`, `PassWord` | AppId/PassWord via variável de ambiente |
-| API `ShopeeIntegration` | `MetaOfertasDia` / `MaxPaginasPorExecucao` | 84 / 5 |
+| API `ShopeeIntegration` | `MetaOfertasDia` | 84 |
 | API `Ofertas` | `DiasRetencaoOfertasEnviadas` | 7 |
 | API `Ofertas:Envio` | `GrupoId` | JID do grupo |
 | API `Uazapi` | `BaseUrl`, `Token` | Token via variável de ambiente |
 | Worker `Automacao` | `ApiBaseUrl` | `http://moneyhub-api:8080/` no Docker (`https://localhost:7361/` local) |
-| Worker `Automacao` | `Busca:Intervalo` / `Expurgo:Intervalo` | 1 h / 24 h |
+| Worker `Automacao` | `Busca:Intervalo` / `Expurgo:Intervalo` | 15 min / 24 h |
 | Worker `Automacao:Envio` | `HoraInicio`, `HoraFim`, `MensagensPorHora`, `LimiteDiario` | 9, 23, 6, 84 |
 
 No Docker, chaves aninhadas usam `__`, ex.: `Automacao__ApiBaseUrl`, `ShopeeIntegration__AppId`, `ConnectionStrings__MoneyHub`.

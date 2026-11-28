@@ -25,7 +25,7 @@ namespace MoneyHub.IA.Worker.Configuration
 
     public sealed class BuscaOptions
     {
-        public TimeSpan Intervalo { get; set; } = TimeSpan.FromHours(1);
+        public TimeSpan Intervalo { get; set; } = TimeSpan.FromMinutes(15);
     }
 
     public sealed class EnvioOptions

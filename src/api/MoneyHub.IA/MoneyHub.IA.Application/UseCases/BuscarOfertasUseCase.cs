@@ -22,7 +22,7 @@ namespace MoneyHub.IA.Application.UseCases
 
         /// <summary>
         /// Busca páginas da Shopee e grava as ofertas aprovadas até atingir a meta diária (contada pela data de gravação
-        /// no fuso de Brasília), acabar o catálogo ou chegar ao limite de páginas por execução.
+        /// no fuso de Brasília), acabar o catálogo.
         /// </summary>
         public async Task<Result<ResumoBuscaOfertas>> ExecutarAsync(int quantidade, CancellationToken ct)
         {
@@ -43,7 +43,7 @@ namespace MoneyHub.IA.Application.UseCases
             var paginas = 0;
             var fimDoCatalogo = false;
 
-            while (gravadasHoje < meta && paginas < _regras.MaxPaginasPorExecucao)
+            while (gravadasHoje < meta)
             {
                 var resultado = await shopee.BuscarProdutosAsync(quantidade, ct);
                 if (resultado.IsFailure || resultado.Data is null)
@@ -83,7 +83,7 @@ namespace MoneyHub.IA.Application.UseCases
 
             var motivo = metaAtingida ? "Meta do dia atingida"
                 : fimDoCatalogo ? "Fim do catálogo antes de atingir a meta"
-                : "Limite de páginas por execução atingido antes da meta";
+                : "Busca encerrada antes de atingir a meta";
 
             return Result.Ok(resumo, $"{motivo}: {gravadasHoje} de {meta} ofertas gravadas hoje.");
         }
