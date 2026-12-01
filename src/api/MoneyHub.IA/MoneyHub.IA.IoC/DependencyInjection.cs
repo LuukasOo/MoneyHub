@@ -47,6 +47,7 @@ namespace MoneyHub.IA.IoC
 			services.TryAddSingleton(TimeProvider.System);
 
 			services.AddScoped<EnviarOfertaSalvaUseCase>();
+			services.AddScoped<CadastrarOfertaManualUseCase>();
 			services.AddScoped<LimparOfertasEnviadasUseCase>();
 
 			return services;

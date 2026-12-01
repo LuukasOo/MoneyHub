@@ -8,9 +8,27 @@ namespace MoneyHub.IA.Api.Controllers
     public class OfertasController(
         BuscarOfertasUseCase buscarOfertas,
         EnviarOfertaSalvaUseCase enviarOferta,
-        LimparOfertasEnviadasUseCase limparOfertas) : ApiControllerBase
+        LimparOfertasEnviadasUseCase limparOfertas,
+        CadastrarOfertaManualUseCase cadastrarOferta) : ApiControllerBase
     {
         /// <summary>
+        /// Cadastra uma oferta manualmente (status Aguardando). Se o ItemId não for informado, um é gerado.
+        /// </summary>
+        [HttpPost("cadastrar")]
+        [ProducesResponseType<OfertaSalva>(StatusCodes.Status201Created)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+        public async Task<IActionResult> Cadastrar([FromBody] CadastrarOfertaManualRequest request, CancellationToken cancellationToken)
+        {
+            var result = await cadastrarOferta.ExecutarAsync(request, cancellationToken);
+
+            if (result.IsFailure)
+                return Falha(result);
+
+            return StatusCode(StatusCodes.Status201Created, new { mensagem = result.Message, oferta = result.Data });
+        }
+
+        /// <summary>mo p
         /// Ofertas da Shopee exatamente como a API retorna, sem filtros nem regras de negócio.
         /// </summary>
         [HttpGet("shopee/buscar")]

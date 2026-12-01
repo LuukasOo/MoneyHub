@@ -7,6 +7,9 @@ namespace MoneyHub.IA.Domain.Interfaces.Ofertas
         /// <summary>Grava as ofertas que ainda não existem (ItemId já salvo é ignorado).</summary>
         Task SalvarNovasAsync(IEnumerable<OfertaSalva> ofertas, CancellationToken ct);
 
+        /// <summary>Grava uma oferta. Retorna false se o ItemId já existir.</summary>
+        Task<bool> SalvarAsync(OfertaSalva oferta, CancellationToken ct);
+
         /// <summary>Quantidade de ofertas gravadas (CriadaEm) entre inicio e fim, inclusive, qualquer que seja o status.</summary>
         Task<int> ContarGravadasEntreAsync(DateTimeOffset inicio, DateTimeOffset fim, CancellationToken ct);
 

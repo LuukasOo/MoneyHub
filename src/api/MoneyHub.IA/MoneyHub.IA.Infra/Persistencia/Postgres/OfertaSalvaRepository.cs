@@ -12,25 +12,34 @@ namespace MoneyHub.IA.Infra.Persistencia.Postgres
             await using var transacao = await conexao.BeginTransactionAsync(ct);
 
             foreach (var oferta in ofertas)
-            {
-                await using var comando = new NpgsqlCommand("""
-                    INSERT INTO ofertas_salvas (item_id, nome, preco, desconto_percentual, url_imagem, link_afiliado, status, criada_em)
-                    VALUES (@item, @nome, @preco, @desconto, @imagem, @link, @status, (@criada AT TIME ZONE 'America/Sao_Paulo'))
-                    ON CONFLICT (item_id) DO NOTHING;
-                    """, conexao, transacao);
-                comando.Parameters.AddWithValue("item", oferta.ItemId);
-                comando.Parameters.AddWithValue("nome", (object?)oferta.Nome ?? DBNull.Value);
-                comando.Parameters.AddWithValue("preco", (object?)oferta.Preco ?? DBNull.Value);
-                comando.Parameters.AddWithValue("desconto", (object?)oferta.DescontoPercentual ?? DBNull.Value);
-                comando.Parameters.AddWithValue("imagem", (object?)oferta.UrlImagem ?? DBNull.Value);
-                comando.Parameters.AddWithValue("link", (object?)oferta.LinkAfiliado ?? DBNull.Value);
-                comando.Parameters.AddWithValue("status", (short)oferta.Status);
-                comando.Parameters.AddWithValue("criada", oferta.CriadaEm.ToUniversalTime());
-
-                await comando.ExecuteNonQueryAsync(ct);
-            }
+                await InserirAsync(oferta, conexao, transacao, ct);
 
             await transacao.CommitAsync(ct);
+        }
+
+        public async Task<bool> SalvarAsync(OfertaSalva oferta, CancellationToken ct)
+        {
+            await using var conexao = await dataSource.OpenConnectionAsync(ct);
+            return await InserirAsync(oferta, conexao, null, ct) > 0;
+        }
+
+        private static async Task<int> InserirAsync(OfertaSalva oferta, NpgsqlConnection conexao, NpgsqlTransaction? transacao, CancellationToken ct)
+        {
+            await using var comando = new NpgsqlCommand("""
+                INSERT INTO ofertas_salvas (item_id, nome, preco, desconto_percentual, url_imagem, link_afiliado, status, criada_em)
+                VALUES (@item, @nome, @preco, @desconto, @imagem, @link, @status, (@criada AT TIME ZONE 'America/Sao_Paulo'))
+                ON CONFLICT (item_id) DO NOTHING;
+                """, conexao, transacao);
+            comando.Parameters.AddWithValue("item", oferta.ItemId);
+            comando.Parameters.AddWithValue("nome", (object?)oferta.Nome ?? DBNull.Value);
+            comando.Parameters.AddWithValue("preco", (object?)oferta.Preco ?? DBNull.Value);
+            comando.Parameters.AddWithValue("desconto", (object?)oferta.DescontoPercentual ?? DBNull.Value);
+            comando.Parameters.AddWithValue("imagem", (object?)oferta.UrlImagem ?? DBNull.Value);
+            comando.Parameters.AddWithValue("link", (object?)oferta.LinkAfiliado ?? DBNull.Value);
+            comando.Parameters.AddWithValue("status", (short)oferta.Status);
+            comando.Parameters.AddWithValue("criada", oferta.CriadaEm.ToUniversalTime());
+
+            return await comando.ExecuteNonQueryAsync(ct);
         }
 
         public async Task<int> ContarGravadasEntreAsync(DateTimeOffset inicio, DateTimeOffset fim, CancellationToken ct)
