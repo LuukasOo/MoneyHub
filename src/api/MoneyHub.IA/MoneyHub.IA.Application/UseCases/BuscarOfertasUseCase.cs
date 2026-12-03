@@ -38,9 +38,9 @@ namespace MoneyHub.IA.Application.UseCases
                     new ResumoBuscaOfertas(meta, gravadasAntes, 0, 0, gravadasAntes, true),
                     $"Meta do dia já atendida: {gravadasAntes} de {meta} ofertas gravadas hoje.");
 
-            var tokensDoDia = (await ofertas.ListarNomesGravadasEntreAsync(inicioDia, fimDia, ct))
-                .Select(SimilaridadeNomes.Tokens)
-                .ToList();
+            var nomesDoDia = await ofertas.ListarNomesGravadasEntreAsync(inicioDia, fimDia, ct);
+            var tokensDoDia = nomesDoDia.Select(SimilaridadeNomes.Tokens).ToList();
+            var natalHoje = nomesDoDia.Count(EhNatal);
 
             var gravadasHoje = gravadasAntes;
             var paginas = 0;
@@ -66,6 +66,13 @@ namespace MoneyHub.IA.Application.UseCases
                     var tokens = SimilaridadeNomes.Tokens(produto.Nome);
                     if (tokensDoDia.Any(t => SimilaridadeNomes.Jaccard(tokens, t) >= _regras.SimilaridadeNomeMax))
                         continue;
+
+                    var natal = EhNatal(produto.Nome);
+                    if (natal && natalHoje >= _regras.MaxOfertasNatalDia)
+                        continue;
+
+                    if (natal)
+                        natalHoje++;
 
                     tokensDoDia.Add(tokens);
                     selecionados.Add(produto);
@@ -183,6 +190,21 @@ namespace MoneyHub.IA.Application.UseCases
                 produtos.Count(p => !ComissaoSuficiente(p)),
                 produtos.Count(p => !VendasSuficientes(p)),
                 produtos.Count(p => !NotaSuficiente(p)));
+        }
+
+        // Termos natalinos comparados no início de palavra, sem acento e sem diferenciar maiúsculas (pega plurais: "guirlandas", "natalinos")
+        private static readonly string[] TermosNatal =
+        [
+            "natal", "natalino", "natalina", "pisca pisca", "bolinha de natal", "arvore de natal", "papai noel", "guirlanda", "enfeite natalino"
+        ];
+
+        private static bool EhNatal(string? nome)
+        {
+            if (string.IsNullOrWhiteSpace(nome))
+                return false;
+
+            var normalizado = " " + string.Join(' ', SimilaridadeNomes.Normalizar(nome).Split(' ', StringSplitOptions.RemoveEmptyEntries));
+            return TermosNatal.Any(t => normalizado.Contains(" " + t, StringComparison.Ordinal));
         }
 
         private bool PrecoDentroDaFaixa(ProdutoShopee p) => p.Preco >= _regras.PrecoMin && p.Preco <= _regras.PrecoMax;

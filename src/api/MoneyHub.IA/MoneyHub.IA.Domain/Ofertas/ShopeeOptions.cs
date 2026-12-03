@@ -19,6 +19,9 @@ namespace MoneyHub.IA.Domain.Ofertas
         /// <summary>Similaridade mínima (0 a 1, Jaccard dos tokens do nome) para considerar a oferta repetida no dia e descartá-la.</summary>
         public double SimilaridadeNomeMax { get; set; } = 0.6;
 
+        /// <summary>Máximo de ofertas natalinas (natal, pisca pisca, guirlanda...) gravadas por dia; as demais são descartadas.</summary>
+        public int MaxOfertasNatalDia { get; set; } = 5;
+
         public decimal PrecoMin { get; set; } = 15m;
         public decimal PrecoMax { get; set; } = 80m;
 
