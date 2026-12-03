@@ -25,7 +25,7 @@ namespace MoneyHub.IA.Domain.Ofertas
         /// <summary>Fração: 0.15 = 15%.</summary>
         public decimal ComissaoMin { get; set; } = 0.15m;
 
-        public long VendasMin { get; set; } = 2000;
+        public long VendasMin { get; set; } = 1000;
         public decimal NotaMin { get; set; } = 4.8m;
     }
 }
