@@ -88,15 +88,32 @@ export async function iniciarWhatsApp(
     });
 
     sock.ev.on('messages.upsert', ({ messages, type }) => {
-      // 'append' é histórico/sincronização: só interessam mensagens novas
-      if (type !== 'notify') return;
+      for (const m of messages) logger.debug({ tipo: type, chat: m.key.remoteJid, fromMe: m.key.fromMe }, 'messages.upsert');
 
       const agora = Date.now() / 1000;
       for (const mensagem of messages) {
         const grupoId = mensagem.key.remoteJid;
         const id = mensagem.key.id;
-        if (!grupoId || !id || mensagem.key.fromMe || !config.gruposOrigem.has(grupoId)) continue;
-        if (agora - Number(mensagem.messageTimestamp ?? agora) > config.idadeMaximaMensagemSegundos) continue;
+        if (!grupoId || !id || !config.gruposOrigem.has(grupoId)) continue;
+
+        const log = logger.child({ grupo: grupoId, mensagem: id, tipoUpsert: type });
+
+        // 'append' é histórico/sincronização: só interessam mensagens novas
+        if (type !== 'notify') {
+          log.info('Mensagem ignorada: não é nova (append).');
+          continue;
+        }
+
+        if (mensagem.key.fromMe) {
+          log.info('Mensagem ignorada: enviada por esta conta.');
+          continue;
+        }
+
+        const idade = agora - Number(mensagem.messageTimestamp ?? agora);
+        if (idade > config.idadeMaximaMensagemSegundos) {
+          log.info({ idadeSegundos: Math.round(idade) }, 'Mensagem ignorada: antiga demais.');
+          continue;
+        }
 
         const chave = `${grupoId}:${id}`;
         if (idsProcessados.has(chave)) continue;
@@ -104,7 +121,17 @@ export async function iniciarWhatsApp(
         if (idsProcessados.size > MAX_IDS_LEMBRADOS) idsProcessados.delete(idsProcessados.values().next().value!);
 
         const texto = extrairTexto(mensagem);
-        if (texto) aoReceber({ id, grupoId, texto });
+        if (!texto) {
+          // Sem conteúdo costuma ser falha de descriptografia (messageStubType) logo após parear
+          log.info(
+            { tipos: Object.keys(normalizeMessageContent(mensagem.message) ?? {}), stub: mensagem.messageStubType },
+            'Mensagem ignorada: sem texto.',
+          );
+          continue;
+        }
+
+        log.info('Mensagem recebida do grupo de origem.');
+        aoReceber({ id, grupoId, texto });
       }
     });
   };

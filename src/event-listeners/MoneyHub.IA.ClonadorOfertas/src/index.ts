@@ -44,7 +44,7 @@ await iniciarWhatsApp(config, logger, (mensagem) => {
         categoriaId: config.categoriaId,
         cadastrar: (o) => api.cadastrarOferta(o),
       });
-      if (resultado.status === 'ignorada') logger.debug({ grupo: mensagem.grupoId, motivo: resultado.motivo }, 'Mensagem ignorada.');
+      if (resultado.status === 'ignorada') logger.info({ grupo: mensagem.grupoId, motivo: resultado.motivo, texto: mensagem.texto.slice(0, 300) }, 'Mensagem ignorada.');
       else logger.info({ grupo: mensagem.grupoId, status: resultado.status, oferta: resultado.oferta }, `Oferta ${resultado.status}.`);
     } catch (erro) {
       logger.error({ err: erro, grupo: mensagem.grupoId, mensagem: mensagem.id }, 'Falha ao clonar oferta.');
