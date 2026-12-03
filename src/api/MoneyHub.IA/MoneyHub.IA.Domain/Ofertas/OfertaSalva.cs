@@ -15,5 +15,6 @@ namespace MoneyHub.IA.Domain.Ofertas
         string? LinkAfiliado,
         StatusOferta Status,
         DateTimeOffset CriadaEm,
-        DateTimeOffset? EnviadoEm = null);
+        DateTimeOffset? EnviadoEm = null,
+        int? CategoriaId = null);
 }

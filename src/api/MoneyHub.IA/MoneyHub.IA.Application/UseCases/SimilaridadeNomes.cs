@@ -11,10 +11,11 @@ namespace MoneyHub.IA.Application.UseCases
             "kit", "de", "da", "do", "das", "dos", "com", "e", "para", "em", "a", "o", "c", "p", "un", "und", "unidades", "pcs", "pecas", "peca"
         };
 
-        public static HashSet<string> Tokens(string? nome)
+        /// <summary>Minúsculas, sem acentos, com tudo que não for letra/dígito trocado por espaço.</summary>
+        public static string Normalizar(string? nome)
         {
             if (string.IsNullOrWhiteSpace(nome))
-                return [];
+                return string.Empty;
 
             var sb = new StringBuilder(nome.Length);
             foreach (var c in nome.Normalize(NormalizationForm.FormD))
@@ -25,7 +26,15 @@ namespace MoneyHub.IA.Application.UseCases
                 sb.Append(char.IsLetterOrDigit(c) ? char.ToLowerInvariant(c) : ' ');
             }
 
-            return sb.ToString()
+            return sb.ToString();
+        }
+
+        public static HashSet<string> Tokens(string? nome)
+        {
+            if (string.IsNullOrWhiteSpace(nome))
+                return [];
+
+            return Normalizar(nome)
                 .Split(' ', StringSplitOptions.RemoveEmptyEntries)
                 .Where(t => !Irrelevantes.Contains(t) && !t.All(char.IsDigit))
                 .ToHashSet(StringComparer.Ordinal);

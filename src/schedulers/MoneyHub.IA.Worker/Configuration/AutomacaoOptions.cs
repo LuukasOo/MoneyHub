@@ -36,9 +36,11 @@ namespace MoneyHub.IA.Worker.Configuration
         /// <summary>Hora em que os envios param (exclusive).</summary>
         public int HoraFim { get; set; } = 22;
 
-        public int         MensagensPorHora { get; set; } = 4;
+        /// <summary>Envios por hora; o intervalo entre envios é 60 / MensagensPorHora minutos (3 = a cada 20 min).</summary>
+        public int MensagensPorHora { get; set; } = 3;
 
-                public int LimiteDiario { get; set; } = 84;
+        /// <summary>(HoraFim - HoraInicio) * MensagensPorHora: 13h * 3 = 39.</summary>
+        public int LimiteDiario { get; set; } = 39;
     }
 
     public sealed class ExpurgoOptions

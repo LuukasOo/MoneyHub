@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.Extensions.Options;
 using MoneyHub.IA.Domain.Common;
 using MoneyHub.IA.Domain.Interfaces.Ofertas;
@@ -53,8 +54,7 @@ namespace MoneyHub.IA.Application.UseCases
 
                 var candidatos = resultado.Data
                     .Where(AtendeRegras)
-                    .DistinctBy(p => p.ItemId)
-                    .OrderBy(PrioridadeCategoria);
+                    .DistinctBy(p => p.ItemId);
 
                 var selecionados = new List<ProdutoShopee>();
                 foreach (var produto in candidatos)
@@ -98,39 +98,66 @@ namespace MoneyHub.IA.Application.UseCases
         }
 
         private OfertaSalva ParaOfertaAguardando(ProdutoShopee p) =>
-            new(p.ItemId, p.Nome, p.Preco, p.DescontoPercentual, p.UrlImagem, p.LinkAfiliado, StatusOferta.Aguardando, timeProvider.GetUtcNow());
+            new(p.ItemId, p.Nome, p.Preco, p.DescontoPercentual, p.UrlImagem, p.LinkAfiliado, StatusOferta.Aguardando, timeProvider.GetUtcNow(),
+                CategoriaId: CategoriaPrincipal(p));
 
-        private const int CategoriaMaeEBebe = 100632;
-        private const int CategoriaCasaEDecoracao = 100636;
-        private const int CategoriaExcluida = 100390;
-        private const int CategoriaRoupasFemininas = 100017;
+        // Primeira categoria permitida do caminho do produto (do nível mais alto para o mais baixo)
+        private static int? CategoriaPrincipal(ProdutoShopee p) =>
+            p.CategoriaIds.Where(CategoriasPermitidas.Contains).Select(c => (int?)c).FirstOrDefault();
 
         private static readonly HashSet<int> CategoriasPermitidas =
         [
             100009, // Acessórios de Moda
             100013, // Celulares e Dispositivos
-            CategoriaRoupasFemininas,
+            100017, // Roupas Femininas
             100535, // Áudio
-            CategoriaMaeEBebe,
-            CategoriaCasaEDecoracao,
+            100632, // Mãe e Bebê
+            100636, // Casa e Decoração
             100637  // Esportes e Lazer
         ];
 
+        // Palavra/frase inteira, sem acento e sem diferenciar maiúsculas ("Calçinha" casa com "calcinha", "cinta-liga" com "cinta liga")
+        private static readonly string[] TermosProibidos =
+        [
+            "sensual", "sensuais", "sensualidade", "sensualizar", "sensualizando", "senusal", "senusais", "sensuall", "sensaul", "sensuau",
+            "sedutora", "sedutor", "sedução", "provocante", "provocativa",
+            "sexy", "sexys", "sexi", "sexie", "sexxy", "seksi", "sexo", "sexual", "sexuais", "sexualizada", "sex", "sex shop", "sexshop",
+            "lingerie", "lingeries", "lingirie", "lingeri", "lingerei", "langerie", "lingerrie",
+            "calcinha", "calcinhas", "calçinha", "calcinha fio dental", "fio dental", "tanga",
+            "sutiã", "sutia", "sutiãs", "sutias", "babydoll", "baby doll", "camisola", "camisolas",
+            "cinta liga", "cinta-liga", "espartilho", "corset", "corselet",
+            "body de renda", "conjunto de renda", "renda transparente", "meia arrastão", "meia 7/8",
+            "erótico", "erótica", "eróticos", "erotico", "erotica", "erotismo", "adulto", "adultos",
+            "nude", "nudes", "nu", "nua", "nus", "nuas", "pelada", "peladas", "pelado", "topless", "nudez",
+            "pornô", "porno", "porn", "xxx", "hot", "gostosa", "gostosas", "safada", "safadas", "fetiche", "fetiches",
+            "boudoir", "ensaio sensual", "ensaio sexy", "intimo", "íntimo", "íntima", "intimas", "íntimas"
+        ];
+
+        private static readonly string[] TermosProibidosNormalizados = TermosProibidos
+            .Select(t => " " + string.Join(' ', SimilaridadeNomes.Normalizar(t).Split(' ', StringSplitOptions.RemoveEmptyEntries)) + " ")
+            .Distinct()
+            .ToArray();
+
+        // "+18" / "18+" checados no nome original, pois a normalização remove o "+" (e "18" sozinho é comum, ex.: "kit 18 peças")
+        private static readonly Regex ConteudoAdulto = new(@"(?<![\w+])(\+18|18\+)(?![\w+])", RegexOptions.Compiled);
+
         private bool AtendeRegras(ProdutoShopee p) =>
-            CategoriaPermitida(p) && PrecoDentroDaFaixa(p) && ComissaoSuficiente(p) && VendasSuficientes(p) && NotaSuficiente(p);
+            CategoriaPermitida(p) && !ContemTermoProibido(p) && PrecoDentroDaFaixa(p) && ComissaoSuficiente(p) && VendasSuficientes(p) && NotaSuficiente(p);
 
         private static bool CategoriaPermitida(ProdutoShopee p) =>
-            !SubcategoriaRoupaExcluida(p) && p.CategoriaIds.Any(CategoriasPermitidas.Contains);
+            p.CategoriaIds.Any(CategoriasPermitidas.Contains);
 
-        // Roupas Femininas (principal) com 100390 como terceiro nível: [100017, x, 100390]
-        private static bool SubcategoriaRoupaExcluida(ProdutoShopee p) =>
-            p.CategoriaIds.Count >= 3 && p.CategoriaIds[0] == CategoriaRoupasFemininas && p.CategoriaIds[2] == CategoriaExcluida;
+        private static bool ContemTermoProibido(ProdutoShopee p)
+        {
+            if (string.IsNullOrWhiteSpace(p.Nome))
+                return false;
 
-        // Casa e Decoração no topo, depois Mãe e Bebê, depois as demais
-        private static int PrioridadeCategoria(ProdutoShopee p) =>
-            p.CategoriaIds.Contains(CategoriaCasaEDecoracao) ? 0
-            : p.CategoriaIds.Contains(CategoriaMaeEBebe) ? 1
-            : 2;
+            if (ConteudoAdulto.IsMatch(p.Nome))
+                return true;
+
+            var nome = " " + string.Join(' ', SimilaridadeNomes.Normalizar(p.Nome).Split(' ', StringSplitOptions.RemoveEmptyEntries)) + " ";
+            return TermosProibidosNormalizados.Any(t => nome.Contains(t, StringComparison.Ordinal));
+        }
 
         private bool PrecoDentroDaFaixa(ProdutoShopee p) => p.Preco >= _regras.PrecoMin && p.Preco <= _regras.PrecoMax;
 

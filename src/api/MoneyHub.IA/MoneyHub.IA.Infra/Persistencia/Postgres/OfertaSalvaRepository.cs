@@ -26,8 +26,8 @@ namespace MoneyHub.IA.Infra.Persistencia.Postgres
         private static async Task<int> InserirAsync(OfertaSalva oferta, NpgsqlConnection conexao, NpgsqlTransaction? transacao, CancellationToken ct)
         {
             await using var comando = new NpgsqlCommand("""
-                INSERT INTO ofertas_salvas (item_id, nome, preco, desconto_percentual, url_imagem, link_afiliado, status, criada_em)
-                VALUES (@item, @nome, @preco, @desconto, @imagem, @link, @status, (@criada AT TIME ZONE 'America/Sao_Paulo'))
+                INSERT INTO ofertas_salvas (item_id, nome, preco, desconto_percentual, url_imagem, link_afiliado, status, criada_em, categoria_id)
+                VALUES (@item, @nome, @preco, @desconto, @imagem, @link, @status, (@criada AT TIME ZONE 'America/Sao_Paulo'), @categoria)
                 ON CONFLICT (item_id) DO NOTHING;
                 """, conexao, transacao);
             comando.Parameters.AddWithValue("item", oferta.ItemId);
@@ -38,6 +38,7 @@ namespace MoneyHub.IA.Infra.Persistencia.Postgres
             comando.Parameters.AddWithValue("link", (object?)oferta.LinkAfiliado ?? DBNull.Value);
             comando.Parameters.AddWithValue("status", (short)oferta.Status);
             comando.Parameters.AddWithValue("criada", oferta.CriadaEm.ToUniversalTime());
+            comando.Parameters.Add(new NpgsqlParameter<int?>("categoria", oferta.CategoriaId) { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Integer });
 
             return await comando.ExecuteNonQueryAsync(ct);
         }
@@ -91,17 +92,24 @@ namespace MoneyHub.IA.Infra.Persistencia.Postgres
 
         public async Task<OfertaSalva?> ObterProximaParaEnvioAsync(CancellationToken ct)
         {
+            // Rodízio de categorias: prioriza a categoria enviada há mais tempo (ou nunca enviada).
+            // Se só houver pendentes de uma categoria, ela continua sendo enviada.
             await using var comando = dataSource.CreateCommand("""
-                SELECT item_id, nome, preco, desconto_percentual, url_imagem,                 link_afiliado, status,
-                                       criada_em  AT TIME ZONE 'America/Sao_Paulo',
-                                       enviado_em AT TIME ZONE 'America/Sao_Paulo'
-                FROM ofertas_salvas
-                WHERE status = @aguardando
-                  AND nome IS NOT NULL AND preco IS NOT NULL AND link_afiliado IS NOT NULL
-                ORDER BY criada_em
+                SELECT o.item_id, o.nome, o.preco, o.desconto_percentual, o.url_imagem, o.link_afiliado, o.status,
+                       o.criada_em  AT TIME ZONE 'America/Sao_Paulo',
+                       o.enviado_em AT TIME ZONE 'America/Sao_Paulo',
+                       o.categoria_id
+                FROM ofertas_salvas o
+                WHERE o.status = @aguardando
+                  AND o.nome IS NOT NULL AND o.preco IS NOT NULL AND o.link_afiliado IS NOT NULL
+                ORDER BY (SELECT MAX(e.enviado_em)
+                          FROM ofertas_salvas e
+                          WHERE e.status = @enviado AND e.categoria_id IS NOT DISTINCT FROM o.categoria_id) ASC NULLS FIRST,
+                         o.criada_em
                 LIMIT 1;
                 """);
             comando.Parameters.AddWithValue("aguardando", (short)StatusOferta.Aguardando);
+            comando.Parameters.AddWithValue("enviado", (short)StatusOferta.Enviado);
 
             await using var leitor = await comando.ExecuteReaderAsync(ct);
             if (!await leitor.ReadAsync(ct))
@@ -116,7 +124,8 @@ namespace MoneyHub.IA.Infra.Persistencia.Postgres
                 leitor.IsDBNull(5) ? null : leitor.GetString(5),
                 (StatusOferta)leitor.GetInt16(6),
                 leitor.GetFieldValue<DateTimeOffset>(7),
-                leitor.IsDBNull(8) ? null : leitor.GetFieldValue<DateTimeOffset>(8));
+                leitor.IsDBNull(8) ? null : leitor.GetFieldValue<DateTimeOffset>(8),
+                leitor.IsDBNull(9) ? null : leitor.GetInt32(9));
         }
     }
 }

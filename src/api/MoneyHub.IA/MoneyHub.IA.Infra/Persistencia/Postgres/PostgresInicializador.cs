@@ -29,6 +29,7 @@ namespace MoneyHub.IA.Infra.Persistencia.Postgres
                 id            integer PRIMARY KEY CHECK (id = 1),
                 ultima_pagina integer NOT NULL
             );
+            ALTER TABLE ofertas_salvas ADD COLUMN IF NOT EXISTS categoria_id integer NULL;
             DO $$
             BEGIN
                 IF EXISTS (SELECT 1 FROM information_schema.columns
