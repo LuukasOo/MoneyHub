@@ -34,7 +34,7 @@ namespace MoneyHub.IA.Worker.Configuration
         public int HoraInicio { get; set; } = 9;
 
         /// <summary>Hora em que os envios param (exclusive).</summary>
-        public int HoraFim { get; set; } = 23;
+        public int HoraFim { get; set; } = 22;
 
         public int         MensagensPorHora { get; set; } = 4;
 
