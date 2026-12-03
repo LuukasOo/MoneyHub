@@ -18,13 +18,11 @@ namespace MoneyHub.IA.Worker.Background
         private readonly AutomacaoOptions _opcoes = options.Value;
 
         private DateTimeOffset _proximoExpurgo = DateTimeOffset.MinValue;
-        private DateTimeOffset _proximaBusca = DateTimeOffset.MinValue;
+        // private DateTimeOffset _proximaBusca = DateTimeOffset.MinValue;
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
             logger.LogInformation("Automação de ofertas iniciada. API: {Api}", _opcoes.ApiBaseUrl);
-            if (!_opcoes.Busca.Ativa)
-                logger.LogInformation("Busca de ofertas na Shopee desativada (Automacao:Busca:Ativa = false): apenas envio e expurgo.");
 
             using var timer = new PeriodicTimer(_opcoes.IntervaloVerificacao, timeProvider);
             try
@@ -49,11 +47,12 @@ namespace MoneyHub.IA.Worker.Background
                 _proximoExpurgo = timeProvider.GetUtcNow() + _opcoes.Expurgo.Intervalo;
             }
 
-            if (_opcoes.Busca.Ativa && Venceu(_proximaBusca))
-            {
-                await ExecutarAsync("Busca de ofertas na Shopee", api.BuscarOfertasAsync, ct);
-                _proximaBusca = timeProvider.GetUtcNow() + _opcoes.Busca.Intervalo;
-            }
+            // Busca na Shopee desativada: as ofertas são cadastradas manualmente (POST /ofertas/cadastrar)
+            // if (Venceu(_proximaBusca))
+            // {
+            //     await ExecutarAsync("Busca de ofertas na Shopee", api.BuscarOfertasAsync, ct);
+            //     _proximaBusca = timeProvider.GetUtcNow() + _opcoes.Busca.Intervalo;
+            // }
 
             // Uma tentativa por intervalo, mesmo se falhar: reenviar poderia duplicar a mensagem no grupo
             if (controleEnvio.ReservarEnvio())
