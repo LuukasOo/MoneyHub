@@ -50,8 +50,8 @@ namespace MoneyHub.IA.Infra.Servicos.Shopee
 
             var produtos = nodes.Select(Mapear).OfType<ProdutoShopee>().ToList();
 
-            // Só considera fim do catálogo quando a página vem vazia (hasNextPage não é confiável): grava 0 para recomeçar o ciclo
-            await paginacao.GravarUltimaPaginaAsync(nodes.Count > 0 ? pagina : 0, ct);
+            // Sempre avança a página, mesmo se vier vazia: a Shopee devolve produtos em páginas bem altas
+            await paginacao.GravarUltimaPaginaAsync(pagina, ct);
 
             return Result.Ok<IReadOnlyList<ProdutoShopee>>(produtos);
         }
