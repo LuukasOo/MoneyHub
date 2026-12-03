@@ -109,13 +109,15 @@ namespace MoneyHub.IA.Application.UseCases
         [
             100009, // Acessórios de Moda
             100013, // Celulares e Dispositivos
-            100017, // Roupas Femininas
+            // 100017, // Roupas Femininas (desativada para teste)
             100535, // Áudio
             100632, // Mãe e Bebê
             100636, // Casa e Decoração
             100637  // Esportes e Lazer
         ];
 
+        // Filtro de palavras proibidas desativado para teste. Para reativar: descomentar os blocos abaixo e a chamada em AtendeRegras.
+        /*
         // Palavra/frase inteira, sem acento e sem diferenciar maiúsculas ("Calçinha" casa com "calcinha", "cinta-liga" com "cinta liga")
         private static readonly string[] TermosProibidos =
         [
@@ -140,13 +142,15 @@ namespace MoneyHub.IA.Application.UseCases
 
         // "+18" / "18+" checados no nome original, pois a normalização remove o "+" (e "18" sozinho é comum, ex.: "kit 18 peças")
         private static readonly Regex ConteudoAdulto = new(@"(?<![\w+])(\+18|18\+)(?![\w+])", RegexOptions.Compiled);
+        */
 
         private bool AtendeRegras(ProdutoShopee p) =>
-            CategoriaPermitida(p) && !ContemTermoProibido(p) && PrecoDentroDaFaixa(p) && ComissaoSuficiente(p) && VendasSuficientes(p) && NotaSuficiente(p);
+            CategoriaPermitida(p) /* && !ContemTermoProibido(p) */ && PrecoDentroDaFaixa(p) && ComissaoSuficiente(p) && VendasSuficientes(p) && NotaSuficiente(p);
 
         private static bool CategoriaPermitida(ProdutoShopee p) =>
             p.CategoriaIds.Any(CategoriasPermitidas.Contains);
 
+        /*
         private static bool ContemTermoProibido(ProdutoShopee p)
         {
             if (string.IsNullOrWhiteSpace(p.Nome))
@@ -158,6 +162,7 @@ namespace MoneyHub.IA.Application.UseCases
             var nome = " " + string.Join(' ', SimilaridadeNomes.Normalizar(p.Nome).Split(' ', StringSplitOptions.RemoveEmptyEntries)) + " ";
             return TermosProibidosNormalizados.Any(t => nome.Contains(t, StringComparison.Ordinal));
         }
+        */
 
         private bool PrecoDentroDaFaixa(ProdutoShopee p) => p.Preco >= _regras.PrecoMin && p.Preco <= _regras.PrecoMax;
 
