@@ -53,7 +53,8 @@ namespace MoneyHub.IA.Application.UseCases
 
                 var candidatos = resultado.Data
                     .Where(AtendeRegras)
-                    .DistinctBy(p => p.ItemId);
+                    .DistinctBy(p => p.ItemId)
+                    .OrderBy(PrioridadeCategoria);
 
                 var selecionados = new List<ProdutoShopee>();
                 foreach (var produto in candidatos)
@@ -99,8 +100,30 @@ namespace MoneyHub.IA.Application.UseCases
         private OfertaSalva ParaOfertaAguardando(ProdutoShopee p) =>
             new(p.ItemId, p.Nome, p.Preco, p.DescontoPercentual, p.UrlImagem, p.LinkAfiliado, StatusOferta.Aguardando, timeProvider.GetUtcNow());
 
+        private const int CategoriaMaeEBebe = 100632;
+        private const int CategoriaCasaEDecoracao = 100636;
+
+        private static readonly HashSet<int> CategoriasPermitidas =
+        [
+            100009, // Acessórios de Moda
+            100013, // Celulares e Dispositivos
+            100017, // Roupas Femininas
+            100535, // Áudio
+            CategoriaMaeEBebe,
+            CategoriaCasaEDecoracao,
+            100637  // Esportes e Lazer
+        ];
+
         private bool AtendeRegras(ProdutoShopee p) =>
-            PrecoDentroDaFaixa(p) && ComissaoSuficiente(p) && VendasSuficientes(p) && NotaSuficiente(p);
+            CategoriaPermitida(p) && PrecoDentroDaFaixa(p) && ComissaoSuficiente(p) && VendasSuficientes(p) && NotaSuficiente(p);
+
+        private static bool CategoriaPermitida(ProdutoShopee p) => p.CategoriaIds.Any(CategoriasPermitidas.Contains);
+
+        // Casa e Decoração no topo, depois Mãe e Bebê, depois as demais
+        private static int PrioridadeCategoria(ProdutoShopee p) =>
+            p.CategoriaIds.Contains(CategoriaCasaEDecoracao) ? 0
+            : p.CategoriaIds.Contains(CategoriaMaeEBebe) ? 1
+            : 2;
 
         private bool PrecoDentroDaFaixa(ProdutoShopee p) => p.Preco >= _regras.PrecoMin && p.Preco <= _regras.PrecoMax;
 
