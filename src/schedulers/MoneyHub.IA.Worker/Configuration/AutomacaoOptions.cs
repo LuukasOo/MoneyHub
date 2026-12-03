@@ -25,6 +25,9 @@ namespace MoneyHub.IA.Worker.Configuration
 
     public sealed class BuscaOptions
     {
+        /// <summary>Desligada: o worker não busca ofertas na Shopee e só envia as que já estão na fila.</summary>
+        public bool Ativa { get; set; } = true;
+
         public TimeSpan Intervalo { get; set; } = TimeSpan.FromMinutes(15);
     }
 

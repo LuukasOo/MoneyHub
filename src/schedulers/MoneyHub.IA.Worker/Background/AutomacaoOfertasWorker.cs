@@ -23,6 +23,8 @@ namespace MoneyHub.IA.Worker.Background
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
             logger.LogInformation("Automação de ofertas iniciada. API: {Api}", _opcoes.ApiBaseUrl);
+            if (!_opcoes.Busca.Ativa)
+                logger.LogInformation("Busca de ofertas na Shopee desativada (Automacao:Busca:Ativa = false): apenas envio e expurgo.");
 
             using var timer = new PeriodicTimer(_opcoes.IntervaloVerificacao, timeProvider);
             try
@@ -47,7 +49,7 @@ namespace MoneyHub.IA.Worker.Background
                 _proximoExpurgo = timeProvider.GetUtcNow() + _opcoes.Expurgo.Intervalo;
             }
 
-            if (Venceu(_proximaBusca))
+            if (_opcoes.Busca.Ativa && Venceu(_proximaBusca))
             {
                 await ExecutarAsync("Busca de ofertas na Shopee", api.BuscarOfertasAsync, ct);
                 _proximaBusca = timeProvider.GetUtcNow() + _opcoes.Busca.Intervalo;
