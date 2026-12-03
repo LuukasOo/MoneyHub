@@ -1,0 +1,25 @@
+{
+  "name": "moneyhub-ia-clonador-ofertas",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Escuta grupos de WhatsApp (Baileys), clona ofertas do Mercado Livre com o link de afiliado próprio e cadastra na fila da API MoneyHub.IA",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/index.ts",
+    "typecheck": "tsc",
+    "test": "node --test \"test/**/*.test.ts\""
+  },
+  "dependencies": {
+    "baileys": "^7.0.1",
+    "pino": "^10.4.0",
+    "qrcode-terminal": "^0.12.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/qrcode-terminal": "^0.12.2",
+    "typescript": "^7.0.2"
+  }
+}

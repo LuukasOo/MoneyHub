@@ -10,7 +10,8 @@ namespace MoneyHub.IA.Application.UseCases
         string LinkAfiliado,
         int? DescontoPercentual = null,
         string? UrlImagem = null,
-        string? ItemId = null);
+        string? ItemId = null,
+        int? CategoriaId = null);
 
     /// <summary>Cadastra uma oferta manualmente com status Aguardando, para entrar na fila de envio.</summary>
     public sealed class CadastrarOfertaManualUseCase(IOfertaSalvaRepository ofertas, TimeProvider timeProvider)
@@ -43,7 +44,8 @@ namespace MoneyHub.IA.Application.UseCases
                 string.IsNullOrWhiteSpace(request.UrlImagem) ? null : request.UrlImagem.Trim(),
                 request.LinkAfiliado.Trim(),
                 StatusOferta.Aguardando,
-                timeProvider.GetUtcNow());
+                timeProvider.GetUtcNow(),
+                CategoriaId: request.CategoriaId);
 
             if (!await ofertas.SalvarAsync(oferta, ct))
                 return Result.Fail<OfertaSalva>($"Já existe uma oferta com o ItemId '{itemId}'.", ErrorType.Conflict);

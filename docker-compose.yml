@@ -21,3 +21,23 @@ services:
       - moneyhub-api
     environment:
       Automacao__ApiBaseUrl: http://moneyhub-api:8080/
+
+  moneyhub-clonador-ofertas:
+    build:
+      context: ./src/event-listeners/MoneyHub.IA.ClonadorOfertas
+    restart: unless-stopped
+    depends_on:
+      - moneyhub-api
+    environment:
+      MONEYHUB_API_URL: http://moneyhub-api:8080/
+      GRUPOS_ORIGEM: ${CLONADOR_GRUPOS_ORIGEM}
+      ML_MATT_WORD: ${ML_MATT_WORD}
+      ML_MATT_TOOL: ${ML_MATT_TOOL}
+      ML_CATEGORIA_ID: ${ML_CATEGORIA_ID:-}
+      WHATSAPP_NUMERO_PAREAMENTO: ${CLONADOR_NUMERO_PAREAMENTO:-}
+    # Sessão do WhatsApp; no primeiro start, leia o QR/código com `docker compose logs -f moneyhub-clonador-ofertas`
+    volumes:
+      - clonador-auth:/app/auth
+
+volumes:
+  clonador-auth:
