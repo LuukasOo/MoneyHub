@@ -46,7 +46,7 @@ namespace MoneyHub.IA.Application.UseCases
             var paginas = 0;
             var fimDoCatalogo = false;
 
-            while (gravadasHoje < meta)
+            while (gravadasHoje < meta && paginas < _regras.MaxPaginasPorBusca)
             {
                 var resultado = await shopee.BuscarProdutosAsync(quantidade, ct);
                 if (resultado.IsFailure || resultado.Data is null)
@@ -65,7 +65,10 @@ namespace MoneyHub.IA.Application.UseCases
                 {
                     var tokens = SimilaridadeNomes.Tokens(produto.Nome);
                     if (tokensDoDia.Any(t => SimilaridadeNomes.Jaccard(tokens, t) >= _regras.SimilaridadeNomeMax))
+                    {
+                        logger.LogInformation("Busca Shopee: descartado por nome parecido com oferta do dia: {ItemId} {Nome}", produto.ItemId, produto.Nome);
                         continue;
+                    }
 
                     tokensDoDia.Add(tokens);
                     selecionados.Add(produto);
@@ -78,7 +81,7 @@ namespace MoneyHub.IA.Application.UseCases
                 logger.LogInformation("Busca Shopee: página com {Selecionados} selecionados (sem repetidos do dia); {Gravadas} de {Meta} gravadas hoje.",
                     selecionados.Count, gravadasHoje, meta);
 
-                // A paginação volta para 0 quando a Shopee informa que não há próxima página
+                // A paginação volta para 0 quando a Shopee devolve página vazia ou quando chega em PaginaMaxima
                 if (await paginacao.ObterUltimaPaginaAsync(ct) == 0)
                 {
                     fimDoCatalogo = true;
@@ -90,8 +93,8 @@ namespace MoneyHub.IA.Application.UseCases
             var resumo = new ResumoBuscaOfertas(meta, gravadasAntes, paginas, gravadasHoje - gravadasAntes, gravadasHoje, metaAtingida);
 
             var motivo = metaAtingida ? "Meta do dia atingida"
-                : fimDoCatalogo ? "Fim do catálogo antes de atingir a meta"
-                : "Busca encerrada antes de atingir a meta";
+                : fimDoCatalogo ? "Fim do catálogo antes de atingir a meta (próxima busca recomeça da página 1)"
+                : $"Limite de {_regras.MaxPaginasPorBusca} páginas por busca atingido; a próxima busca continua de onde parou";
 
             return Result.Ok(resumo, $"{motivo}: {gravadasHoje} de {meta} ofertas gravadas hoje.");
         }

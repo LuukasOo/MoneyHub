@@ -24,6 +24,8 @@ namespace MoneyHub.IA.Infra.Servicos.Shopee
         public async Task<Result<IReadOnlyList<ProdutoShopee>>> BuscarProdutosAsync(int quantidade, CancellationToken ct)
         {
             var pagina = await paginacao.ObterUltimaPaginaAsync(ct) + 1;
+            if (pagina > _opcoes.PaginaMaxima)
+                pagina = 1;
 
             var query = $$"""
                 { productOfferV2(page: {{pagina}}, limit: {{quantidade}}) { nodes { itemId productName price priceDiscountRate ratingStar sales shopName imageUrl offerLink commission commissionRate productCatIds } } }
@@ -50,8 +52,8 @@ namespace MoneyHub.IA.Infra.Servicos.Shopee
 
             var produtos = nodes.Select(Mapear).OfType<ProdutoShopee>().ToList();
 
-            // Só considera fim do catálogo quando a página vem vazia (hasNextPage não é confiável): grava 0 para recomeçar o ciclo
-            await paginacao.GravarUltimaPaginaAsync(nodes.Count > 0 ? pagina : 0, ct);
+            // Fim do ciclo na página vazia (hasNextPage não é confiável) ou ao chegar em PaginaMaxima: grava 0 para recomeçar da página 1
+            await paginacao.GravarUltimaPaginaAsync(nodes.Count > 0 && pagina < _opcoes.PaginaMaxima ? pagina : 0, ct);
 
             return Result.Ok<IReadOnlyList<ProdutoShopee>>(produtos);
         }
