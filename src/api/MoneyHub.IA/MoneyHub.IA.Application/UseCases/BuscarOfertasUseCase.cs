@@ -1,4 +1,5 @@
 using System.Text.RegularExpressions;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MoneyHub.IA.Domain.Common;
 using MoneyHub.IA.Domain.Interfaces.Ofertas;
@@ -11,7 +12,8 @@ namespace MoneyHub.IA.Application.UseCases
         IOfertaSalvaRepository ofertas,
         IPaginacaoShopeeRepository paginacao,
         TimeProvider timeProvider,
-        IOptions<ShopeeOptions> options)
+        IOptions<ShopeeOptions> options,
+        ILogger<BuscarOfertasUseCase> logger)
     {
         private static readonly TimeZoneInfo FusoBrasilia = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
 
@@ -52,6 +54,8 @@ namespace MoneyHub.IA.Application.UseCases
 
                 paginas++;
 
+                LogarRejeicoes(resultado.Data);
+
                 var candidatos = resultado.Data
                     .Where(AtendeRegras)
                     .DistinctBy(p => p.ItemId);
@@ -70,6 +74,9 @@ namespace MoneyHub.IA.Application.UseCases
                 await ofertas.SalvarNovasAsync(selecionados.Select(ParaOfertaAguardando), ct);
 
                 gravadasHoje = await ofertas.ContarGravadasEntreAsync(inicioDia, fimDia, ct);
+
+                logger.LogInformation("Busca Shopee: página com {Selecionados} selecionados (sem repetidos do dia); {Gravadas} de {Meta} gravadas hoje.",
+                    selecionados.Count, gravadasHoje, meta);
 
                 // A paginação volta para 0 quando a Shopee informa que não há próxima página
                 if (await paginacao.ObterUltimaPaginaAsync(ct) == 0)
@@ -163,6 +170,20 @@ namespace MoneyHub.IA.Application.UseCases
             return TermosProibidosNormalizados.Any(t => nome.Contains(t, StringComparison.Ordinal));
         }
         */
+
+        // Diagnóstico: quantos produtos da página cada regra reprovaria (um produto pode ser reprovado por várias)
+        private void LogarRejeicoes(IReadOnlyList<ProdutoShopee> produtos)
+        {
+            logger.LogInformation(
+                "Busca Shopee: {Total} produtos na página, {Aprovados} aprovados. Reprovados por categoria: {Categoria}, preço: {Preco}, comissão: {Comissao}, vendas: {Vendas}, nota: {Nota}.",
+                produtos.Count,
+                produtos.Count(AtendeRegras),
+                produtos.Count(p => !CategoriaPermitida(p)),
+                produtos.Count(p => !PrecoDentroDaFaixa(p)),
+                produtos.Count(p => !ComissaoSuficiente(p)),
+                produtos.Count(p => !VendasSuficientes(p)),
+                produtos.Count(p => !NotaSuficiente(p)));
+        }
 
         private bool PrecoDentroDaFaixa(ProdutoShopee p) => p.Preco >= _regras.PrecoMin && p.Preco <= _regras.PrecoMax;
 

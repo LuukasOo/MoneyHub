@@ -38,7 +38,7 @@ namespace MoneyHub.IA.Infra.Persistencia.Postgres
             comando.Parameters.AddWithValue("link", (object?)oferta.LinkAfiliado ?? DBNull.Value);
             comando.Parameters.AddWithValue("status", (short)oferta.Status);
             comando.Parameters.AddWithValue("criada", oferta.CriadaEm.ToUniversalTime());
-            comando.Parameters.Add(new NpgsqlParameter<int?>("categoria", oferta.CategoriaId) { NpgsqlDbType = NpgsqlTypes.NpgsqlDbType.Integer });
+            comando.Parameters.AddWithValue("categoria", (object?)oferta.CategoriaId ?? DBNull.Value);
 
             return await comando.ExecuteNonQueryAsync(ct);
         }
