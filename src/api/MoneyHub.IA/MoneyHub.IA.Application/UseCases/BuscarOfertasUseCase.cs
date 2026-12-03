@@ -102,12 +102,14 @@ namespace MoneyHub.IA.Application.UseCases
 
         private const int CategoriaMaeEBebe = 100632;
         private const int CategoriaCasaEDecoracao = 100636;
+        private const int CategoriaExcluida = 100390;
+        private const int CategoriaRoupasFemininas = 100017;
 
         private static readonly HashSet<int> CategoriasPermitidas =
         [
             100009, // Acessórios de Moda
             100013, // Celulares e Dispositivos
-            100017, // Roupas Femininas
+            CategoriaRoupasFemininas,
             100535, // Áudio
             CategoriaMaeEBebe,
             CategoriaCasaEDecoracao,
@@ -117,7 +119,12 @@ namespace MoneyHub.IA.Application.UseCases
         private bool AtendeRegras(ProdutoShopee p) =>
             CategoriaPermitida(p) && PrecoDentroDaFaixa(p) && ComissaoSuficiente(p) && VendasSuficientes(p) && NotaSuficiente(p);
 
-        private static bool CategoriaPermitida(ProdutoShopee p) => p.CategoriaIds.Any(CategoriasPermitidas.Contains);
+        private static bool CategoriaPermitida(ProdutoShopee p) =>
+            !SubcategoriaRoupaExcluida(p) && p.CategoriaIds.Any(CategoriasPermitidas.Contains);
+
+        // Roupas Femininas (principal) com 100390 como terceiro nível: [100017, x, 100390]
+        private static bool SubcategoriaRoupaExcluida(ProdutoShopee p) =>
+            p.CategoriaIds.Count >= 3 && p.CategoriaIds[0] == CategoriaRoupasFemininas && p.CategoriaIds[2] == CategoriaExcluida;
 
         // Casa e Decoração no topo, depois Mãe e Bebê, depois as demais
         private static int PrioridadeCategoria(ProdutoShopee p) =>
