@@ -90,7 +90,35 @@ namespace MoneyHub.IA.Infra.Persistencia.Postgres
             return await comando.ExecuteNonQueryAsync(ct);
         }
 
-        public async Task<OfertaSalva?> ObterProximaParaEnvioAsync(CancellationToken ct)
+        public async Task<int> ContarPendentesAsync(DateTimeOffset criadasDesde, CancellationToken ct)
+        {
+            // Mesmos critérios de ObterProximaParaEnvioAsync: só conta o que de fato pode ser enviado
+            await using var comando = dataSource.CreateCommand("""
+                SELECT COUNT(*) FROM ofertas_salvas
+                WHERE status = @aguardando AND enviado_em IS NULL
+                  AND criada_em >= (@desde AT TIME ZONE 'America/Sao_Paulo')
+                  AND nome IS NOT NULL AND preco IS NOT NULL AND link_afiliado IS NOT NULL;
+                """);
+            comando.Parameters.AddWithValue("aguardando", (short)StatusOferta.Aguardando);
+            comando.Parameters.AddWithValue("desde", criadasDesde.ToUniversalTime());
+
+            return Convert.ToInt32(await comando.ExecuteScalarAsync(ct));
+        }
+
+        public async Task<int> ApagarPendentesAntesDeAsync(DateTimeOffset corte, CancellationToken ct)
+        {
+            await using var comando = dataSource.CreateCommand("""
+                DELETE FROM ofertas_salvas
+                WHERE status = @aguardando AND enviado_em IS NULL
+                  AND criada_em < (@corte AT TIME ZONE 'America/Sao_Paulo');
+                """);
+            comando.Parameters.AddWithValue("aguardando", (short)StatusOferta.Aguardando);
+            comando.Parameters.AddWithValue("corte", corte.ToUniversalTime());
+
+            return await comando.ExecuteNonQueryAsync(ct);
+        }
+
+        public async Task<OfertaSalva?> ObterProximaParaEnvioAsync(DateTimeOffset criadasDesde, CancellationToken ct)
         {
             // Rodízio de categorias: prioriza a categoria enviada há mais tempo (ou nunca enviada).
             // Se só houver pendentes de uma categoria, ela continua sendo enviada.
@@ -101,6 +129,7 @@ namespace MoneyHub.IA.Infra.Persistencia.Postgres
                        o.categoria_id
                 FROM ofertas_salvas o
                 WHERE o.status = @aguardando
+                  AND o.criada_em >= (@desde AT TIME ZONE 'America/Sao_Paulo')
                   AND o.nome IS NOT NULL AND o.preco IS NOT NULL AND o.link_afiliado IS NOT NULL
                 ORDER BY (SELECT MAX(e.enviado_em)
                           FROM ofertas_salvas e
@@ -110,6 +139,7 @@ namespace MoneyHub.IA.Infra.Persistencia.Postgres
                 """);
             comando.Parameters.AddWithValue("aguardando", (short)StatusOferta.Aguardando);
             comando.Parameters.AddWithValue("enviado", (short)StatusOferta.Enviado);
+            comando.Parameters.AddWithValue("desde", criadasDesde.ToUniversalTime());
 
             await using var leitor = await comando.ExecuteReaderAsync(ct);
             if (!await leitor.ReadAsync(ct))

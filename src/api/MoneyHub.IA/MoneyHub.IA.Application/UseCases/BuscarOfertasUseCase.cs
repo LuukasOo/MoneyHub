@@ -10,32 +10,42 @@ namespace MoneyHub.IA.Application.UseCases
     public sealed class BuscarOfertasUseCase(
         IShopeeClient shopee,
         IOfertaSalvaRepository ofertas,
-        IPaginacaoShopeeRepository paginacao,
         TimeProvider timeProvider,
         IOptions<ShopeeOptions> options,
+        IOptions<OfertasOptions> ofertasOptions,
         ILogger<BuscarOfertasUseCase> logger)
     {
         private static readonly TimeZoneInfo FusoBrasilia = TimeZoneInfo.FindSystemTimeZoneById("America/Sao_Paulo");
 
         private readonly ShopeeOptions _regras = options.Value;
 
-        /// <summary>Ofertas da Shopee como vieram da API, sem filtros nem regras.</summary>
-        public Task<Result<IReadOnlyList<ProdutoShopee>>> ListarAsync(int quantidade, CancellationToken ct) =>
-            shopee.BuscarProdutosAsync(quantidade, ct);
-
         /// <summary>
-        /// Busca páginas da Shopee e grava as ofertas aprovadas até atingir a meta diária (contada pela data de gravação
-        /// no fuso de Brasília), acabar o catálogo.
+        /// Busca páginas da Shopee e grava as ofertas aprovadas. Com <paramref name="necessarias"/> informado, grava só o
+        /// que falta para haver essa quantidade de ofertas pendentes (não chama a Shopee se as pendentes já bastam).
+        /// Em qualquer caso, para na meta diária (contada pela data de gravação no fuso de Brasília) ou no fim do catálogo.
         /// </summary>
-        public async Task<Result<ResumoBuscaOfertas>> ExecutarAsync(int quantidade, CancellationToken ct)
+        public async Task<Result<ResumoBuscaOfertas>> ExecutarAsync(int quantidade, int? necessarias, CancellationToken ct)
         {
             var (inicioDia, fimDia) = HojeEmBrasilia();
             var meta = _regras.MetaOfertasDia;
 
+            // Pendentes vencidas não são enviadas; apagá-las libera o item_id para ser gravado de novo com dados atuais
+            var cortePendentes = ofertasOptions.Value.CortePendentes(timeProvider.GetUtcNow());
+            var vencidas = await ofertas.ApagarPendentesAntesDeAsync(cortePendentes, ct);
+            if (vencidas > 0)
+                logger.LogInformation("Busca Shopee: {Vencidas} ofertas pendentes vencidas apagadas.", vencidas);
+
             var gravadasAntes = await ofertas.ContarGravadasEntreAsync(inicioDia, fimDia, ct);
+            var pendentes = await ofertas.ContarPendentesAsync(cortePendentes, ct);
+
+            if (necessarias is not null && pendentes >= necessarias)
+                return Result.Ok(
+                    new ResumoBuscaOfertas(meta, gravadasAntes, 0, 0, gravadasAntes, gravadasAntes >= meta, Necessarias: necessarias, Pendentes: pendentes),
+                    $"Busca não necessária: {pendentes} ofertas pendentes já cobrem os {necessarias} envios previstos.");
+
             if (gravadasAntes >= meta)
                 return Result.Ok(
-                    new ResumoBuscaOfertas(meta, gravadasAntes, 0, 0, gravadasAntes, true),
+                    new ResumoBuscaOfertas(meta, gravadasAntes, 0, 0, gravadasAntes, true, Necessarias: necessarias, Pendentes: pendentes),
                     $"Meta do dia já atendida: {gravadasAntes} de {meta} ofertas gravadas hoje.");
 
             var nomesDoDia = await ofertas.ListarNomesGravadasEntreAsync(inicioDia, fimDia, ct);
@@ -45,24 +55,39 @@ namespace MoneyHub.IA.Application.UseCases
             var gravadasHoje = gravadasAntes;
             var paginas = 0;
             var fimDoCatalogo = false;
+            var limitePaginas = false;
+            PaginaShopee? ultimaPagina = null;
 
-            while (gravadasHoje < meta)
+            bool PrecisaDeMais() => gravadasHoje < meta && (necessarias is null || pendentes < necessarias);
+
+            while (PrecisaDeMais())
             {
+                if (paginas >= _regras.MaxPaginasPorBusca)
+                {
+                    limitePaginas = true;
+                    break;
+                }
+
                 var resultado = await shopee.BuscarProdutosAsync(quantidade, ct);
                 if (resultado.IsFailure || resultado.Data is null)
                     return Result.Fail<ResumoBuscaOfertas>(resultado.Message, resultado.ErrorType);
 
+                ultimaPagina = resultado.Data;
                 paginas++;
 
-                LogarRejeicoes(resultado.Data);
+                LogarRejeicoes(ultimaPagina.Produtos);
 
-                var candidatos = resultado.Data
+                var candidatos = ultimaPagina.Produtos
                     .Where(AtendeRegras)
                     .DistinctBy(p => p.ItemId);
 
+                var limite = Math.Min(meta - gravadasHoje, necessarias is null ? int.MaxValue : necessarias.Value - pendentes);
                 var selecionados = new List<ProdutoShopee>();
                 foreach (var produto in candidatos)
                 {
+                    if (selecionados.Count >= limite)
+                        break;
+
                     var tokens = SimilaridadeNomes.Tokens(produto.Nome);
                     if (tokensDoDia.Any(t => SimilaridadeNomes.Jaccard(tokens, t) >= _regras.SimilaridadeNomeMax))
                         continue;
@@ -81,12 +106,12 @@ namespace MoneyHub.IA.Application.UseCases
                 await ofertas.SalvarNovasAsync(selecionados.Select(ParaOfertaAguardando), ct);
 
                 gravadasHoje = await ofertas.ContarGravadasEntreAsync(inicioDia, fimDia, ct);
+                pendentes = await ofertas.ContarPendentesAsync(cortePendentes, ct);
 
-                logger.LogInformation("Busca Shopee: página com {Selecionados} selecionados (sem repetidos do dia); {Gravadas} de {Meta} gravadas hoje.",
-                    selecionados.Count, gravadasHoje, meta);
+                logger.LogInformation("Busca Shopee: página {Pagina} (hasNextPage: {HasNextPage}) com {Selecionados} selecionados; {Pendentes} pendentes (necessárias: {Necessarias}); {Gravadas} de {Meta} gravadas hoje.",
+                    ultimaPagina.Pagina, ultimaPagina.HasNextPage, selecionados.Count, pendentes, necessarias, gravadasHoje, meta);
 
-                // A paginação volta para 0 quando a Shopee informa que não há próxima página
-                if (await paginacao.ObterUltimaPaginaAsync(ct) == 0)
+                if (!ultimaPagina.HasNextPage)
                 {
                     fimDoCatalogo = true;
                     break;
@@ -94,13 +119,16 @@ namespace MoneyHub.IA.Application.UseCases
             }
 
             var metaAtingida = gravadasHoje >= meta;
-            var resumo = new ResumoBuscaOfertas(meta, gravadasAntes, paginas, gravadasHoje - gravadasAntes, gravadasHoje, metaAtingida);
+            var resumo = new ResumoBuscaOfertas(meta, gravadasAntes, paginas, gravadasHoje - gravadasAntes, gravadasHoje, metaAtingida,
+                ultimaPagina?.Pagina, ultimaPagina?.HasNextPage, necessarias, pendentes);
 
-            var motivo = metaAtingida ? "Meta do dia atingida"
-                : fimDoCatalogo ? "Fim do catálogo antes de atingir a meta"
-                : "Busca encerrada antes de atingir a meta";
+            var motivo = necessarias is not null && pendentes >= necessarias ? $"Ofertas suficientes para os {necessarias} envios previstos"
+                : metaAtingida ? "Meta do dia atingida"
+                : fimDoCatalogo ? "Fim do catálogo antes de atingir o necessário"
+                : limitePaginas ? $"Limite de {_regras.MaxPaginasPorBusca} páginas atingido antes do necessário"
+                : "Busca encerrada antes de atingir o necessário";
 
-            return Result.Ok(resumo, $"{motivo}: {gravadasHoje} de {meta} ofertas gravadas hoje.");
+            return Result.Ok(resumo, $"{motivo}: {pendentes} pendentes; {gravadasHoje} de {meta} ofertas gravadas hoje.");
         }
 
         private (DateTimeOffset Inicio, DateTimeOffset Fim) HojeEmBrasilia()
@@ -112,23 +140,8 @@ namespace MoneyHub.IA.Application.UseCases
         }
 
         private OfertaSalva ParaOfertaAguardando(ProdutoShopee p) =>
-            new(p.ItemId, p.Nome, p.Preco, p.DescontoPercentual, p.UrlImagem, p.LinkAfiliado, StatusOferta.Aguardando, timeProvider.GetUtcNow(),
-                CategoriaId: CategoriaPrincipal(p));
-
-        // Primeira categoria permitida do caminho do produto (do nível mais alto para o mais baixo)
-        private static int? CategoriaPrincipal(ProdutoShopee p) =>
-            p.CategoriaIds.Where(CategoriasPermitidas.Contains).Select(c => (int?)c).FirstOrDefault();
-
-        private static readonly HashSet<int> CategoriasPermitidas =
-        [
-            100009, // Acessórios de Moda
-            100013, // Celulares e Dispositivos
-            // 100017, // Roupas Femininas (desativada para teste)
-            100535, // Áudio
-            100632, // Mãe e Bebê
-            100636, // Casa e Decoração
-            100637  // Esportes e Lazer
-        ];
+            new(p.ItemId, p.Nome, p.Preco, p.DescontoPercentual, p.UrlImagem, p.LinkAfiliado,             StatusOferta.Aguardando, timeProvider.GetUtcNow(),
+                CategoriaId: ShopeeOptions.CategoriaShopee);
 
         // Filtro de palavras proibidas desativado para teste. Para reativar: descomentar os blocos abaixo e a chamada em AtendeRegras.
         /*
@@ -159,10 +172,7 @@ namespace MoneyHub.IA.Application.UseCases
         */
 
         private bool AtendeRegras(ProdutoShopee p) =>
-            CategoriaPermitida(p) /* && !ContemTermoProibido(p) */ && PrecoDentroDaFaixa(p) && ComissaoSuficiente(p) && VendasSuficientes(p) && NotaSuficiente(p);
-
-        private static bool CategoriaPermitida(ProdutoShopee p) =>
-            p.CategoriaIds.Any(CategoriasPermitidas.Contains);
+            /* !ContemTermoProibido(p) && */ PrecoDentroDaFaixa(p) && ComissaoSuficiente(p) && VendasSuficientes(p) && NotaSuficiente(p);
 
         /*
         private static bool ContemTermoProibido(ProdutoShopee p)
@@ -182,10 +192,9 @@ namespace MoneyHub.IA.Application.UseCases
         private void LogarRejeicoes(IReadOnlyList<ProdutoShopee> produtos)
         {
             logger.LogInformation(
-                "Busca Shopee: {Total} produtos na página, {Aprovados} aprovados. Reprovados por categoria: {Categoria}, preço: {Preco}, comissão: {Comissao}, vendas: {Vendas}, nota: {Nota}.",
+                "Busca Shopee: {Total} produtos na página, {Aprovados}                 aprovados. Reprovados por preço: {Preco}, comissão: {Comissao}, vendas: {Vendas}, nota: {Nota}.",
                 produtos.Count,
                 produtos.Count(AtendeRegras),
-                produtos.Count(p => !CategoriaPermitida(p)),
                 produtos.Count(p => !PrecoDentroDaFaixa(p)),
                 produtos.Count(p => !ComissaoSuficiente(p)),
                 produtos.Count(p => !VendasSuficientes(p)),
@@ -209,7 +218,7 @@ namespace MoneyHub.IA.Application.UseCases
 
         private bool PrecoDentroDaFaixa(ProdutoShopee p) => p.Preco >= _regras.PrecoMin && p.Preco <= _regras.PrecoMax;
 
-        private bool ComissaoSuficiente(ProdutoShopee p) => p.TaxaComissao >= _regras.ComissaoMin;
+        private bool ComissaoSuficiente(ProdutoShopee p) => p.Comissao >= _regras.ComissaoMin;
 
         private bool VendasSuficientes(ProdutoShopee p) => p.Vendas >= _regras.VendasMin;
 

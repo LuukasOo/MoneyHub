@@ -5,7 +5,7 @@
 ## Como funciona
 
 1. Busca na Shopee (`productOfferV2`, filtrando na origem por `TermosDeBusca`) e guarda a lista já filtrada em cache.
-2. Filtra: categoria, preço, vendas, nota e comissão. Remove nomes duplicados e mantém o de maior nota comercial.
+2. Filtra: preço, vendas, nota e comissão (sem filtro de categoria). Remove nomes duplicados e mantém o de maior nota comercial.
 3. Descarta o que já foi enviado em `DiasSemReenvio` (e nomes parecidos). Escolhe a maior nota comercial.
 4. Reserva o produto no banco (`Reservado`), gera a frase, envia e confirma (`Enviado`). Se algo falhar, marca `Falhou` e libera o produto.
 5. Se não sobrar produto, responde 200 com `NenhumProdutoElegivel` e não envia nada.
@@ -35,10 +35,10 @@ Não secretas (`appsettings.json`, seção `Ofertas`):
 
 | Chave | Padrão | O que faz |
 |---|---|---|
-| `PrecoMinimo` / `PrecoMaximo` | 15 / 80 | Faixa de preço, inclusive |
-| `VendasMinimas` | 1000 | Vendas **maiores** que o valor |
-| `NotaMinima` | 4.8 | Nota **maior ou igual** |
-| `ComissaoMinima` | 0.15 | Comissão **maior** que 15% (fração; a taxa da API é normalizada) |
+| `PrecoMinimo` / `PrecoMaximo` | 15 / 200 | Faixa de preço, inclusive |
+| `VendasMinimas` | 1000 | Vendas **maiores ou iguais** ao valor |
+| `NotaMinima` | 4.6 | Nota **maior ou igual** |
+| `ComissaoMinima` | 1.50 | Comissão em reais (`commission`) **maior ou igual** a R$ 1,50 |
 | `Categorias[]` | 8 grupos | `Nome`, `CategoriaIds`, `PalavrasChave`. O produto entra se tiver um dos IDs ou uma das palavras no nome. Lista vazia = qualquer categoria |
 | `LimiteSimilaridadeNomes` | 0.85 | Acima disso, dois nomes são o "mesmo produto" |
 | `DiasSemReenvio` | 1 | 1 = não repetir no mesmo dia |

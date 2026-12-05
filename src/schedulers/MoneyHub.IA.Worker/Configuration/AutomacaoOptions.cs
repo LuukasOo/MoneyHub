@@ -25,22 +25,35 @@ namespace MoneyHub.IA.Worker.Configuration
 
     public sealed class BuscaOptions
     {
-        public TimeSpan Intervalo { get; set; } = TimeSpan.FromMinutes(15);
+        /// <summary>De quanto em quanto tempo busca ofertas.</summary>
+        public TimeSpan Intervalo { get; set; } = TimeSpan.FromHours(1);
+
+        /// <summary>Cada busca garante ofertas pendentes para os envios previstos neste período (folga maior que o intervalo).</summary>
+        public TimeSpan Horizonte { get; set; } = TimeSpan.FromHours(2);
+
+        /// <summary>Se a busca falhar, tenta de novo após este tempo em vez de esperar o intervalo inteiro.</summary>
+        public TimeSpan IntervaloRetentativa { get; set; } = TimeSpan.FromMinutes(10);
     }
 
     public sealed class EnvioOptions
     {
-        /// <summary>Hora do primeiro envio do dia (inclusive).</summary>
-        public int HoraInicio { get; set; } = 9;
+        /// <summary>Hora do primeiro envio do dia (inclusive), de segunda a sexta.</summary>
+        public int HoraInicio { get; set; } = 7;
 
-        /// <summary>Hora em que os envios param (exclusive).</summary>
-        public int HoraFim { get; set; } = 22;
+        /// <summary>Hora em que os envios param (exclusive), de segunda a sexta.</summary>
+        public int HoraFim { get; set; } = 23;
 
-        /// <summary>Envios por hora; o intervalo entre envios é 60 / MensagensPorHora minutos (3 = a cada 20 min).</summary>
-        public int MensagensPorHora { get; set; } = 3;
+        /// <summary>Hora do primeiro envio do dia (inclusive), sábado e domingo.</summary>
+        public int HoraInicioFimDeSemana { get; set; } = 9;
 
-        /// <summary>(HoraFim - HoraInicio) * MensagensPorHora: 13h * 3 = 39.</summary>
-        public int LimiteDiario { get; set; } = 39;
+        /// <summary>Hora em que os envios param (exclusive), sábado e domingo.</summary>
+        public int HoraFimFimDeSemana { get; set; } = 23;
+
+        /// <summary>Envios por hora; o intervalo entre envios é 60 / MensagensPorHora minutos (12 = a cada 5 min).</summary>
+        public int MensagensPorHora { get; set; } = 12;
+
+        /// <summary>(HoraFim - HoraInicio) * MensagensPorHora: 16h * 12 = 192. No fim de semana a janela menor já limita os envios.</summary>
+        public int LimiteDiario { get; set; } = 192;
     }
 
     public sealed class ExpurgoOptions

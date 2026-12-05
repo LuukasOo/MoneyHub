@@ -12,6 +12,8 @@ builder.Services.AddOptions<AutomacaoOptions>()
     .Validate(o => o.Envio.MensagensPorHora is > 0 and <= 60, $"'{AutomacaoOptions.Secao}:Envio:MensagensPorHora' deve estar entre 1 e 60.")
     .Validate(o => o.Envio.HoraInicio is >= 0 and < 24 && o.Envio.HoraFim is > 0 and <= 24 && o.Envio.HoraInicio < o.Envio.HoraFim,
         $"'{AutomacaoOptions.Secao}:Envio' HoraInicio/HoraFim inválidos.")
+    .Validate(o => o.Envio.HoraInicioFimDeSemana is >= 0 and < 24 && o.Envio.HoraFimFimDeSemana is > 0 and <= 24 && o.Envio.HoraInicioFimDeSemana < o.Envio.HoraFimFimDeSemana,
+        $"'{AutomacaoOptions.Secao}:Envio' HoraInicioFimDeSemana/HoraFimFimDeSemana inválidos.")
     .ValidateOnStart();
 
 // Sem retry: reenviar o POST de envio poderia duplicar a mensagem no grupo

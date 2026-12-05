@@ -5,6 +5,6 @@ namespace MoneyHub.IA.Domain.Interfaces.Ofertas
 {
     public interface IShopeeClient
     {
-        Task<Result<IReadOnlyList<ProdutoShopee>>> BuscarProdutosAsync(int quantidade, CancellationToken ct);
+        Task<Result<PaginaShopee>> BuscarProdutosAsync(int quantidade, CancellationToken ct);
     }
 }

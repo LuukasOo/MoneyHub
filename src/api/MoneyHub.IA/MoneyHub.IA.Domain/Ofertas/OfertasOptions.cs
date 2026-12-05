@@ -11,6 +11,12 @@ namespace MoneyHub.IA.Domain.Ofertas
 
 		/// <summary>Dias que uma oferta enviada fica no banco antes do expurgo (contados pela data de envio).</summary>
 		public int DiasRetencaoOfertasEnviadas { get; set; } = 7;
+
+		/// <summary>Horas que uma oferta pendente (não enviada) vale desde a gravação; depois disso não é enviada e é apagada na próxima busca.</summary>
+		public int HorasValidadePendente { get; set; } = 24;
+
+		/// <summary>Data de gravação a partir da qual uma oferta pendente ainda é válida.</summary>
+		public DateTimeOffset CortePendentes(DateTimeOffset agora) => agora.AddHours(-HorasValidadePendente);
 	}
 
 	public sealed class MensagemOptions

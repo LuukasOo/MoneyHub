@@ -16,6 +16,5 @@ namespace MoneyHub.IA.Domain.Ofertas
         [property: JsonPropertyName("commissionRate")] decimal? TaxaComissao,
         [property: JsonPropertyName("commission")] decimal? Comissao,
         [property: JsonPropertyName("imageUrl")] string? UrlImagem,
-        [property: JsonPropertyName("offerLink")] string? LinkAfiliado,
-        [property: JsonPropertyName("productCatIds")] IReadOnlyList<int> CategoriaIds);
+        [property: JsonPropertyName("offerLink")] string? LinkAfiliado);
 }

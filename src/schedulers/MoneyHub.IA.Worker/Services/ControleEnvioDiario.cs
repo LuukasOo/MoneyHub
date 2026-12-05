@@ -49,8 +49,38 @@ namespace MoneyHub.IA.Worker.Services
             _enviosNoDia = 0;
         }
 
-        private bool DentroDoHorario(DateTimeOffset agora) =>
-            agora.Hour >= _opcoes.Envio.HoraInicio && agora.Hour < _opcoes.Envio.HoraFim;
+        private bool DentroDoHorario(DateTimeOffset agora)
+        {
+            var (inicio, fim) = Janela(agora);
+            return agora.Hour >= inicio && agora.Hour < fim;
+        }
+
+        private (int Inicio, int Fim) Janela(DateTimeOffset dia) =>
+            dia.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday
+                ? (_opcoes.Envio.HoraInicioFimDeSemana, _opcoes.Envio.HoraFimFimDeSemana)
+                : (_opcoes.Envio.HoraInicio, _opcoes.Envio.HoraFim);
+
+        /// <summary>
+        /// Quantos envios cabem no período a partir de agora: parte do período dentro do horário de hoje dividida pelo
+        /// intervalo entre envios, limitada ao que resta do limite diário.
+        /// </summary>
+        public int EnviosPrevistos(TimeSpan periodo)
+        {
+            var agora = TimeZoneInfo.ConvertTime(timeProvider.GetUtcNow(), _fuso);
+            IniciarDiaSeMudou(DateOnly.FromDateTime(agora.DateTime));
+
+            var (horaInicio, horaFim) = Janela(agora);
+            var inicioJanela = new DateTimeOffset(agora.Date.AddHours(horaInicio), agora.Offset);
+            var fimJanela = new DateTimeOffset(agora.Date.AddHours(horaFim), agora.Offset);
+
+            var de = agora > inicioJanela ? agora : inicioJanela;
+            var ate = agora + periodo < fimJanela ? agora + periodo : fimJanela;
+            if (ate <= de)
+                return 0;
+
+            var envios = (int)Math.Ceiling((ate - de) / IntervaloEntreEnvios);
+            return Math.Min(envios, Math.Max(0, _opcoes.Envio.LimiteDiario - _enviosNoDia));
+        }
 
         private bool IntervaloCumprido(DateTimeOffset agora) =>
             _ultimoEnvio is null || agora - _ultimoEnvio.Value >= IntervaloEntreEnvios - Tolerancia;

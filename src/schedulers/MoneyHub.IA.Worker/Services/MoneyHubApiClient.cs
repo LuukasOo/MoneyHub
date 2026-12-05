@@ -10,9 +10,9 @@ namespace MoneyHub.IA.Worker.Services
     {
         public const string NomeCliente = "MoneyHubApi";
 
-        /// <summary>Busca na Shopee, aplica os filtros e grava as ofertas até a meta diária.</summary>
-        public Task BuscarOfertasAsync(CancellationToken ct) =>
-            ChamarAsync(HttpMethod.Get, "ofertas/shopee/selecionadas", ct);
+        /// <summary>Busca na Shopee e grava só o que falta para haver <paramref name="necessarias"/> ofertas pendentes. False se a chamada falhou.</summary>
+        public Task<bool> BuscarOfertasAsync(int necessarias, CancellationToken ct) =>
+            ChamarAsync(HttpMethod.Get, $"ofertas?necessarias={necessarias}", ct);
 
         /// <summary>Envia ao grupo a próxima oferta pendente.</summary>
         public Task EnviarOfertaAsync(CancellationToken ct) =>
@@ -22,7 +22,7 @@ namespace MoneyHub.IA.Worker.Services
         public Task ExpurgarOfertasEnviadasAsync(CancellationToken ct) =>
             ChamarAsync(HttpMethod.Get, "ofertas/enviadas/limpar", ct);
 
-        private async Task ChamarAsync(HttpMethod metodo, string rota, CancellationToken ct)
+        private async Task<bool> ChamarAsync(HttpMethod metodo, string rota, CancellationToken ct)
         {
             try
             {
@@ -35,10 +35,13 @@ namespace MoneyHub.IA.Worker.Services
                     logger.LogInformation("{Metodo} /{Rota}: {Mensagem}", metodo, rota, LerMensagem(corpo));
                 else
                     logger.LogWarning("{Metodo} /{Rota} retornou {Status}: {Corpo}", metodo, rota, (int)response.StatusCode, corpo);
+
+                return response.IsSuccessStatusCode;
             }
             catch (Exception ex) when (ex is HttpRequestException || (ex is TaskCanceledException && !ct.IsCancellationRequested))
             {
                 logger.LogError(ex, "Falha ao chamar {Metodo} /{Rota} na API.", metodo, rota);
+                return false;
             }
         }
 

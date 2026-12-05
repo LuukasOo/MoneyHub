@@ -7,5 +7,9 @@ namespace MoneyHub.IA.Domain.Ofertas
         int PaginasConsultadas,
         int GravadasNestaExecucao,
         int GravadasHojeDepois,
-        bool MetaAtingida);
+        bool MetaAtingida,
+        int? Pagina = null,
+        bool? HasNextPage = null,
+        int? Necessarias = null,
+        int? Pendentes = null);
 }

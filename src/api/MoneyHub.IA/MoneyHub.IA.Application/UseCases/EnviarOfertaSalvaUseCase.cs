@@ -25,7 +25,7 @@ namespace MoneyHub.IA.Application.UseCases
 
         public async Task<Result> ExecutarAsync(CancellationToken ct)
         {
-            var oferta = await ofertas.ObterProximaParaEnvioAsync(ct);
+            var oferta = await ofertas.ObterProximaParaEnvioAsync(options.Value.CortePendentes(timeProvider.GetUtcNow()), ct);
             if (oferta is null)
             {
                 logger.LogInformation("Nenhuma oferta salva disponível para envio.");

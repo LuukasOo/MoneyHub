@@ -21,12 +21,12 @@ namespace MoneyHub.IA.Infra.Servicos.Shopee
 
         private readonly ShopeeOptions _opcoes = options.Value;
 
-        public async Task<Result<IReadOnlyList<ProdutoShopee>>> BuscarProdutosAsync(int quantidade, CancellationToken ct)
+        public async Task<Result<PaginaShopee>> BuscarProdutosAsync(int quantidade, CancellationToken ct)
         {
             var pagina = await paginacao.ObterUltimaPaginaAsync(ct) + 1;
 
             var query = $$"""
-                { productOfferV2(page: {{pagina}}, limit: {{quantidade}}) { nodes { itemId productName price priceDiscountRate ratingStar sales shopName imageUrl offerLink commission commissionRate productCatIds } } }
+                { productOfferV2(sortType: 2, page: {{pagina}}, limit: {{quantidade}}, isAMSOffer: true, isKeySeller: true) { nodes { itemId productName price priceDiscountRate ratingStar sales shopName imageUrl offerLink commission commissionRate } pageInfo { page limit hasNextPage } } }
                 """;
             var corpo = JsonSerializer.Serialize(new { query });
             var timestamp = DateTimeOffset.UtcNow.ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture);
@@ -45,15 +45,19 @@ namespace MoneyHub.IA.Infra.Servicos.Shopee
             if (ofertas?["nodes"] is not JsonArray nodes)
             {
                 logger.LogError("Shopee retornou {Status}: {Conteudo}", (int)response.StatusCode, conteudo);
-                return Result.Fail<IReadOnlyList<ProdutoShopee>>(MensagemFalha, ErrorType.ExternalService);
+                return Result.Fail<PaginaShopee>(MensagemFalha, ErrorType.ExternalService);
             }
 
             var produtos = nodes.Select(Mapear).OfType<ProdutoShopee>().ToList();
 
-            // Sempre avança a página, mesmo se vier vazia: a Shopee devolve produtos em páginas bem altas
-            await paginacao.GravarUltimaPaginaAsync(pagina, ct);
+            var pageInfo = ofertas["pageInfo"];
+            var paginaRetornada = Decimal(pageInfo?["page"], out var p) ? (int)p : pagina;
+            var temProxima = pageInfo?["hasNextPage"]?.GetValueKind() == JsonValueKind.True;
 
-            return Result.Ok<IReadOnlyList<ProdutoShopee>>(produtos);
+            // Avança a página mesmo se vier vazia (a Shopee devolve produtos em páginas bem altas); sem próxima página, recomeça do início
+            await paginacao.GravarUltimaPaginaAsync(temProxima ? pagina : 0, ct);
+
+            return Result.Ok(new PaginaShopee(produtos, paginaRetornada, temProxima));
         }
 
         private static ProdutoShopee? Mapear(JsonNode? n)
@@ -75,8 +79,7 @@ namespace MoneyHub.IA.Infra.Servicos.Shopee
                 TaxaComissao: taxaComissao,
                 Comissao: Decimal(n["commission"], out var comissao) ? comissao : null,
                 UrlImagem: n["imageUrl"]?.ToString(),
-                LinkAfiliado: n["offerLink"]?.ToString(),
-                CategoriaIds: n["productCatIds"] is JsonArray ids ? ids.Select(id => (int)id!).ToList() : []);
+                LinkAfiliado: n["offerLink"]?.ToString());
         }
 
         private static bool Decimal(JsonNode? valor, out decimal numero) =>
