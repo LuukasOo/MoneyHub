@@ -4,12 +4,14 @@ export interface Config {
   mattWord?: string;
   mattTool?: string;
   linkAfiliadoReferencia?: string;
-  categoriaId?: number;
+  categoriaId: number;
   authDir: string;
   numeroPareamento?: string;
   idadeMaximaMensagemSegundos: number;
   logLevel: string;
 }
+
+const CATEGORIA_PADRAO = 1;
 
 function texto(nome: string): string | undefined {
   const valor = process.env[nome]?.trim();
@@ -42,7 +44,7 @@ export function carregarConfig(): Config {
     mattWord: texto('ML_MATT_WORD'),
     mattTool: texto('ML_MATT_TOOL'),
     linkAfiliadoReferencia: texto('ML_LINK_AFILIADO'),
-    categoriaId: texto('ML_CATEGORIA_ID') === undefined ? undefined : inteiro('ML_CATEGORIA_ID', 0),
+    categoriaId: inteiro('ML_CATEGORIA_ID', CATEGORIA_PADRAO),
     authDir: texto('WHATSAPP_AUTH_DIR') ?? './auth',
     numeroPareamento: texto('WHATSAPP_NUMERO_PAREAMENTO')?.replace(/\D/g, ''),
     idadeMaximaMensagemSegundos: inteiro('IDADE_MAXIMA_MENSAGEM_MINUTOS', 10) * 60,

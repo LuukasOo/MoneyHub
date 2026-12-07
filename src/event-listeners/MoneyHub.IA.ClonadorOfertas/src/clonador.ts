@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { extrairOferta } from './extratorOferta.ts';
 import {
   extrairLinksMercadoLivre,
@@ -7,6 +8,8 @@ import {
   type ResolverPagina,
 } from './mercadoLivre.ts';
 import type { CadastroOferta, ResultadoCadastro } from './moneyHubApi.ts';
+
+export const PRECO_MAXIMO = 500;
 
 export type ResultadoClonagem =
   | { status: ResultadoCadastro; oferta: CadastroOferta }
@@ -26,19 +29,20 @@ export async function clonarOferta(texto: string, deps: DependenciasClonador): P
 
   const extraida = extrairOferta(texto);
   if (!extraida) return { status: 'ignorada', motivo: 'preço não encontrado' };
+  if (!extraida.nome) return { status: 'ignorada', motivo: 'nome não encontrado' };
+  if (extraida.descontoPercentual === undefined) return { status: 'ignorada', motivo: 'desconto não encontrado' };
+  if (extraida.preco > PRECO_MAXIMO) return { status: 'ignorada', motivo: `preço acima de R$ ${PRECO_MAXIMO} (R$ ${extraida.preco})` };
+  const { nome, preco, descontoPercentual } = extraida;
 
   for (const link of links) {
     const produto = await resolverProduto(link, deps.afiliado, deps.resolver ?? resolverPaginaHttp);
     if (!produto) continue;
 
-    const nome = extraida.nome ?? produto.titulo;
-    if (!nome) return { status: 'ignorada', motivo: `nome não encontrado (${produto.itemId})` };
-
     const oferta: CadastroOferta = {
-      itemId: `ml-${produto.itemId}`,
+      itemId: randomUUID(),
       nome,
-      preco: extraida.preco,
-      descontoPercentual: extraida.descontoPercentual,
+      preco,
+      descontoPercentual,
       linkAfiliado: produto.linkAfiliado,
       urlImagem: produto.urlImagem,
       categoriaId: deps.categoriaId,

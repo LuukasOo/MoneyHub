@@ -162,6 +162,8 @@ export async function resolverProduto(
 
   let pagina = await tentarResolver(link);
   const paginaEhDoProduto = pagina !== undefined && extrairIdProduto(pagina.urlFinal) !== undefined;
+  // A vitrine /social do meli.la traz nos metadados a imagem e o título do produto divulgado
+  const htmlVitrine = !paginaEhDoProduto && pagina && /\/social\//i.test(pagina.urlFinal) ? pagina.html : undefined;
 
   // Mais próximo do destino primeiro: a página final, depois os saltos de trás para frente e por fim o link original
   const visitadas = pagina ? [pagina.urlFinal, ...[...(pagina.redirecionamentos ?? [])].reverse()] : [];
@@ -175,14 +177,26 @@ export async function resolverProduto(
   // Vitrine (/social) ou bloqueio: imagem e título precisam vir da página do próprio produto
   if (!paginaEhDoProduto) pagina = await tentarResolver(urlProduto);
 
+  // A página do produto costuma cair no captcha do ML; nesse caso imagem e título vêm da vitrine
   const html = pagina && extrairIdProduto(pagina.urlFinal) ? pagina.html : undefined;
-  const imagem = html ? lerMeta(html, 'og:image') : undefined;
 
   return {
     itemId,
     linkAfiliado: montarLinkAfiliado(urlProduto, afiliado),
-    // Só fotos de produto (CDN mlstatic): página de verificação/captcha traz o logo do site
-    urlImagem: imagem && /^https?:\/\/[^/]*mlstatic\.com\//i.test(imagem) ? imagem : undefined,
-    titulo: html ? lerMeta(html, 'og:title')?.replace(/\s*\|\s*Mercado Livre.*$/i, '') : undefined,
+    urlImagem: lerImagemProduto(html) ?? lerImagemProduto(htmlVitrine),
+    titulo: lerTituloProduto(html) ?? lerTituloProduto(htmlVitrine),
   };
+}
+
+function lerImagemProduto(html: string | undefined): string | undefined {
+  const imagem = html ? lerMeta(html, 'og:image') : undefined;
+  // Só fotos de produto (CDN mlstatic): página de verificação/captcha traz o logo do site
+  if (!imagem || !/^https?:\/\/[^/]*mlstatic\.com\//i.test(imagem)) return undefined;
+  // Sufixo -P/-I etc. é miniatura; -O é a foto no tamanho original
+  return imagem.replace(/(\/D_[A-Z_]*\d+-ML[A-Z]\d+_\d+)-[A-Z]{1,2}\.(webp|jpe?g|png)$/i, '$1-O.$2');
+}
+
+function lerTituloProduto(html: string | undefined): string | undefined {
+  const titulo = html ? lerMeta(html, 'og:title') : undefined;
+  return titulo?.replace(/\s*\|\s*Mercado Livre.*$/i, '').replace(/\s+-\s+R\$\s*[\d.,]+\s*$/, '').trim() || undefined;
 }
