@@ -53,7 +53,8 @@ namespace MoneyHub.IA.Worker.Background
                 var sucesso = true;
                 var necessarias = controleEnvio.EnviosPrevistos(_opcoes.Busca.Horizonte);
                 if (necessarias > 0)
-                    sucesso = await BuscarAsync(necessarias, ct);
+                    // sucesso = await BuscarAsync(necessarias, ct);
+                    logger.LogInformation("Busca de ofertas na Shopee: desativada (chamada comentada).");
                 else
                     logger.LogInformation("Busca de ofertas na Shopee: nenhum envio previsto em {Horizonte}, busca ignorada.", _opcoes.Busca.Horizonte);
 

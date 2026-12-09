@@ -38,22 +38,22 @@ namespace MoneyHub.IA.Worker.Configuration
     public sealed class EnvioOptions
     {
         /// <summary>Hora do primeiro envio do dia (inclusive), de segunda a sexta.</summary>
-        public int HoraInicio { get; set; } = 7;
+        public int HoraInicio { get; set; } = 8;
 
         /// <summary>Hora em que os envios param (exclusive), de segunda a sexta.</summary>
-        public int HoraFim { get; set; } = 23;
+        public int HoraFim { get; set; } = 22;
 
         /// <summary>Hora do primeiro envio do dia (inclusive), sábado e domingo.</summary>
-        public int HoraInicioFimDeSemana { get; set; } = 9;
+        public int HoraInicioFimDeSemana { get; set; } = 8;
 
         /// <summary>Hora em que os envios param (exclusive), sábado e domingo.</summary>
-        public int HoraFimFimDeSemana { get; set; } = 23;
+        public int HoraFimFimDeSemana { get; set; } = 22;
 
-        /// <summary>Envios por hora; o intervalo entre envios é 60 / MensagensPorHora minutos (12 = a cada 5 min).</summary>
-        public int MensagensPorHora { get; set; } = 12;
+        /// <summary>Envios por hora; o intervalo entre envios é 60 / MensagensPorHora minutos (3 = a cada 20 min).</summary>
+        public int MensagensPorHora { get; set; } = 3;
 
-        /// <summary>(HoraFim - HoraInicio) * MensagensPorHora: 16h * 12 = 192. No fim de semana a janela menor já limita os envios.</summary>
-        public int LimiteDiario { get; set; } = 192;
+        /// <summary>(HoraFim - HoraInicio) * MensagensPorHora: 14h * 3 = 42.</summary>
+        public int LimiteDiario { get; set; } = 42;
     }
 
     public sealed class ExpurgoOptions
